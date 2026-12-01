@@ -1,9 +1,10 @@
-"""Command line: `ec20-steer version | save N | recall N | home | route [--mic] | run | mock | listen`.
+"""Command line: `ec20-steer version | save N | recall N | home | route [--mic] | run | calibrate | mock | listen`.
 
-Every command except `listen` and `mock` sends VISCA over IP to one camera address. Use a bench EC20 only.
-`listen` plays the camera instead: it binds a local UDP port, decodes what a sender such as a ceiling array sends,
-and never contacts a camera. `mock` plays an array on a local TCP port and contacts nothing. With `--dry-run` no
-command contacts a camera: `run` prints its decisions and the others print what they would have sent.
+Only `version`, `save`, `recall`, `home`, `route` and `run` send VISCA over IP, to one camera address. Use a
+bench EC20 only. `listen` plays the camera: it binds a local UDP port, decodes what a sender such as a ceiling
+array sends, and never contacts a camera. `mock` plays an array on a local TCP port and contacts nothing.
+`calibrate` reads an array and writes a region to the config file, and contacts no camera. With `--dry-run` no
+command contacts a camera: `run` prints its decisions and the others print what they would have done.
 """
 
 import argparse
@@ -14,6 +15,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from ec20_voice_steer import __version__
+from ec20_voice_steer.calibrate import CalibrateError, collect, region_from, summarize, write_region
 from ec20_voice_steer.config import ConfigError, load_config
 from ec20_voice_steer.engine import DecisionEngine
 from ec20_voice_steer.listener import ListenError, serve
@@ -60,6 +62,13 @@ def build_parser() -> argparse.ArgumentParser:
     run = sub.add_parser("run", help="read talker positions from the source in a config file and steer the camera")
     run.add_argument("--config", type=Path, required=True, help="bridge config file (see config.example.yaml)")
     run.add_argument("--log", type=Path, default=Path("docs/run.log"), help="append each decision here")
+    cal = sub.add_parser("calibrate", help="stand in a spot and talk: record samples and write a region for it")
+    cal.add_argument("--config", type=Path, required=True, help="bridge config file to read and update")
+    cal.add_argument("--source", help="source type to read (default: source.type in the config file)")
+    cal.add_argument("--region", required=True, help="name of the region to add or replace")
+    cal.add_argument("--preset", type=_preset, required=True, metavar="N", help="the EC20 preset for this region")
+    cal.add_argument("--samples", type=int, default=25, help="how many position samples to record (default 25)")
+    cal.add_argument("--wait", type=float, default=30.0, help="give up after this many seconds (default 30)")
     mock = sub.add_parser("mock", help="play an array: speak its protocol on a local port and run a scenario")
     mock.add_argument("--source", required=True, choices=sorted(MOCKS), help="which array to play")
     mock.add_argument("--scenario", default="walk", choices=sorted(SCENARIOS), help="what the talkers do")
@@ -160,9 +169,36 @@ async def _run(args: argparse.Namespace, cam: ViscaIP | None) -> int:
     return 0
 
 
+async def _calibrate(args: argparse.Namespace) -> int:
+    """Reads the array only. With `--dry-run` the region is printed and the config file is left alone."""
+    cfg = await asyncio.to_thread(load_config, args.config)
+    source_cfg = cfg.source.model_copy(update={"type": args.source}) if args.source else cfg.source
+    source = make_source(source_cfg, load_settings())
+    print(f"recording {args.samples} samples for region {args.region}: stand in the spot and talk")
+    accepts = DecisionEngine(cfg.engine, cfg.regions).accepts
+    try:
+        samples = await asyncio.wait_for(collect(source, args.samples, accepts), args.wait)
+    except TimeoutError:
+        raise CalibrateError(f"fewer than {args.samples} samples in {args.wait:.0f} s: nothing was written") from None
+    summary = summarize(samples)
+    region = region_from(summary, args.region, args.preset)
+    units = "deg" if summary.angular else "m"
+    print(f"{summary.count} samples, center {summary.center[0]:.2f}, {summary.center[1]:.2f} {units}")
+    print(f"spread {summary.spread[0]:.2f}, {summary.spread[1]:.2f} {units}")
+    print(f"region {region.name}: preset {region.preset}, {region.shape.model_dump(mode='json', exclude_none=True)}")
+    if args.dry_run:
+        print("dry run: the config file was not changed")
+        return 0
+    backup = await asyncio.to_thread(write_region, args.config, region)
+    print(f"wrote {args.config} (comments are not kept; the previous file is {backup.name})")
+    return 0
+
+
 async def _main(args: argparse.Namespace) -> int:
     if args.command == "listen":
         return await _listen(args)
+    if args.command == "calibrate":
+        return await _calibrate(args)
     if args.command == "mock":
         try:
             await serve_mock(args.source, args.scenario, args.bind, args.mock_port)
@@ -204,7 +240,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         return asyncio.run(_main(args))
-    except (SettingsError, ConfigError, SourceError) as exc:
+    except (SettingsError, ConfigError, SourceError, TargetError, CalibrateError) as exc:
         print(exc, file=sys.stderr)
         return 2
     except KeyboardInterrupt:
