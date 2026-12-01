@@ -80,6 +80,7 @@ uv run ec20-steer --help
 | `src/ec20_voice_steer/config.py` | The bridge config file, read from YAML, with no addresses in it |
 | `src/ec20_voice_steer/scenarios.py` | Scripted talkers in an example room, for dry runs and tests |
 | `src/ec20_voice_steer/sources/` | Position sources, the reconnect loop, and the registry that picks one by `source.type` |
+| `src/ec20_voice_steer/sources/sennheiser.py` | Beam direction from a Sennheiser TeamConnect Ceiling 2 over SSC on UDP |
 | `src/ec20_voice_steer/sources/shure.py` | Talker positions from a Shure MXA array over its command strings |
 | `src/ec20_voice_steer/sources/nureva.py` | Decodes a Nureva sound location stream. Can't sign in yet |
 | `src/ec20_voice_steer/sources/yamaha.py` | Keeps a Yamaha RM-CG beam direction meter running and prints its lines. No parser yet |
