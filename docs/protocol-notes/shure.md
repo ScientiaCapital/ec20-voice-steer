@@ -13,7 +13,7 @@ browser, and the copy on hand was the MXA920 one. Nothing here has run against a
   doesn't negotiate.
 - The first command from some clients may return an error, and sending it again works. The adapter sends the
   rate command a second time after one `< REP ERR >` and stops after a second one.
-- `< SET TALKER_POSITION_RATE rate >` turns reporting on. The rate is 0 (off, the default) or 100 to 99999 ms. The
+- `< GET TALKER_POSITION_RATE >` asks for the current rate, and `< SET TALKER_POSITION_RATE rate >` changes it. The rate is 0 (off, the default) or 100 to 99999 ms. The
   reply is `< REP TALKER_POSITION_RATE nnnnn >`, always five digits. For an invalid rate the array reports its
   current setting. The setting persists across power cycles.
 - `< SAMPLE TALKER_POSITIONS ... >` carries one or more sets of six values: lobe (1 to 8), coverage area (1 to 8
@@ -52,8 +52,12 @@ they were not checked for this note.
 
 ## What the adapter changes on the array
 
-It sets the talker position rate, and that setting persists across power cycles. It doesn't restore the previous
-rate when it disconnects. It sends no other command.
+It sets the talker position rate, and that setting persists across power cycles. So it first asks the array for
+its current rate with `< GET TALKER_POSITION_RATE >`, and when the connection ends it writes that rate back. Set
+`source.restore_rate: false` in the config file to leave the new rate in place. It sends no other command.
+
+If the connection drops without warning, such as a pulled cable, there is nothing to write the old rate back
+over. The array then keeps the new rate until the bridge next connects and disconnects cleanly.
 
 ## What a Shure MXA925 site needs to provide
 

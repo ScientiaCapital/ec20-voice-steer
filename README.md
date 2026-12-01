@@ -153,6 +153,7 @@ The config file holds the source type, the thresholds, and the regions. It holds
 | `source.scenario` | none | Which script the `scenario` source plays |
 | `source.capture` | none | Which capture file the `replay` source plays |
 | `source.rate_ms` | 200 | How often the array should report, for arrays that let the reader choose |
+| `source.restore_rate` | true | Put the array's own report rate back when disconnecting, for arrays whose rate setting persists |
 | `source.frame` | at the origin | Where the array is in the room: `offset_x_m`, `offset_y_m`, `rotation_deg`, `flip_x`, `flip_y`, `height_m` |
 | `engine.home_preset` | 0 | The wide shot |
 | `engine.dwell_ms` | 800 | A talker must stay in a new region this long before the shot changes |

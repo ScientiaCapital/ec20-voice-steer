@@ -59,6 +59,8 @@ class SourceConfig(BaseModel):
     """Which capture file to play. Only the `replay` source reads this."""
     rate_ms: int = Field(default=200, ge=100, le=99999)
     """How often the array should report positions, for arrays that let the reader choose."""
+    restore_rate: bool = True
+    """Put the array's own report rate back when disconnecting, for arrays whose rate setting persists."""
     frame: RoomFrame = Field(default_factory=RoomFrame)
 
 

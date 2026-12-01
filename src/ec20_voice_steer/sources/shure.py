@@ -66,6 +66,9 @@ def words(frame: str) -> list[str]:
     return frame.strip("<>").split()
 
 
+GET_RATE = "< GET TALKER_POSITION_RATE >"
+
+
 def rate_command(rate_ms: int) -> str:
     return f"< SET TALKER_POSITION_RATE {rate_ms} >"
 
@@ -98,8 +101,11 @@ class ShureSource:
         clock: Callable[[], float] = time.monotonic,
         wall: Callable[[], float] = time.time,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        restore_rate: bool = True,
     ) -> None:
-        self.host, self.port, self.rate_ms = host, port, rate_ms
+        self.host, self.port, self.rate_ms, self.restore_rate = host, port, rate_ms, restore_rate
+        self.found_rate_ms: int | None = None
+        """The rate the array had before this source first changed it. Written back when a connection ends."""
         self.frame = frame or RoomFrame()
         self.opener, self.clock, self.wall, self.sleep = opener, clock, wall, sleep
         self.health = Health.IDLE
@@ -124,11 +130,14 @@ class ShureSource:
         return PositionEvent(self.name, now, wall, talker_id=p.lobe, x=x, y=y, z=z, units=Units.CM, raw=raw)
 
     async def _session(self) -> AsyncIterator[PositionEvent]:
+        """One connection. It asks for the array's current rate, sets ours, and reads reports. On the way out
+        it writes the array's own rate back, so the array is left as it was found."""
         reader, writer = await self.opener(self.host, self.port)
         self._set_health(Health.CONNECTED)
-        command = rate_command(self.rate_ms).encode("ascii")
+        pending = [GET_RATE.encode("ascii"), rate_command(self.rate_ms).encode("ascii")]
+        asked_for_ours = False
         try:
-            writer.write(command)
+            writer.write(pending[0])
             await writer.drain()
             buffer, retried = "", False
             while True:
@@ -144,11 +153,24 @@ class ShureSource:
                         if retried:
                             raise SourceError("the array answered the talker position rate command with an error")
                         retried = True
-                        writer.write(command)
+                        writer.write(pending[0])
                         await writer.drain()
-                    elif parts[:2] == ["REP", "TALKER_POSITION_RATE"] and len(parts) == 3:
-                        if not parts[2].isdigit() or int(parts[2]) != self.rate_ms:
-                            raise SourceError("the array reported a talker position rate other than the one asked for")
+                    elif parts[:2] == ["REP", "TALKER_POSITION_RATE"] and len(parts) == 3 and pending:
+                        if not parts[2].isdigit():
+                            raise SourceError("the array reported a talker position rate that is not a number")
+                        if len(pending) == 2:
+                            if self.found_rate_ms is None:
+                                self.found_rate_ms = int(parts[2])
+                            pending.pop(0)
+                            asked_for_ours = True
+                            writer.write(pending[0])
+                            await writer.drain()
+                        else:
+                            if int(parts[2]) != self.rate_ms:
+                                raise SourceError(
+                                    "the array reported a talker position rate other than the one asked for"
+                                )
+                            pending.pop(0)
                     else:
                         try:
                             positions = parse_talker_positions(frame) or []
@@ -158,6 +180,10 @@ class ShureSource:
                         for p in positions:
                             yield self._event(p, frame, now, wall)
         finally:
+            if self.restore_rate and asked_for_ours and self.found_rate_ms not in (None, self.rate_ms):
+                # Written without waiting: this also runs while the task is being cancelled. Closing the
+                # connection sends what is buffered first.
+                writer.write(rate_command(self.found_rate_ms).encode("ascii"))
             writer.close()
 
 
@@ -165,4 +191,6 @@ def build(cfg: SourceConfig, settings: Settings) -> ShureSource:
     if not settings.source_host:
         raise SourceError("no array address: set EC20_STEER_SOURCE_HOST in .env")
     check_target(settings.source_host, what=SOURCE, sends="the array is")
-    return ShureSource(settings.source_host, settings.source_port or PORT, cfg.rate_ms, cfg.frame)
+    return ShureSource(
+        settings.source_host, settings.source_port or PORT, cfg.rate_ms, cfg.frame, restore_rate=cfg.restore_rate
+    )
