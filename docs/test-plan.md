@@ -69,6 +69,67 @@ Bench Dante source: the ceiling array if one is available, or any Dante mic, mix
 | 6 | Run T2 at the same time, with the array steering the camera | Shots change on each zone event and the audio stays continuous | Watch lip sync and note it, but don't claim it in docs |
 | 7 | Watch the Pearl Nano in Epiphan Edge | The device and its recording show in Edge | |
 
+## T6: What the EC20 does with each VISCA message
+
+The Epiphan pages list Sony VISCA on port 52381, which can't be changed (kb: ec20/ec20-network-settings), and VISCA over IP as a network control (kb: ec20/ec20-technical-specifications). They don't name the transport, and `ec20-steer` uses UDP. They don't list the VISCA messages, so every row here is a question. Write the date and the firmware version beside the results. Findings go in `docs/ec20-visca-findings.md`, and measured times stay in the Notes cells here.
+
+`save` overwrites a preset with no undo. Run a `save` row only on a preset number the maintainer named for this test.
+
+### Header, replies, and sequence numbers
+
+| Step | Command | Expected | Result | Notes |
+|---|---|---|---|---|
+| 1 | `uv run ec20-steer version` | A reply. Note ACK, completion, or both, and the raw hex | | The framing `ec20-steer` has always used |
+| 2 | `uv run ec20-steer --raw version` | Unknown. A reply means the EC20 accepts VISCA with no VISCA over IP header on UDP 52381 | | |
+| 3 | `uv run ec20-steer --raw recall N` on a saved preset | Unknown. Note whether the camera moves and what it replies | | |
+| 4 | `uv run ec20-steer recall N`, twice in a row | Note whether the second command (a new connection, sequence number 1 again after a reset) is answered | | Tells an array maker whether a sequence reset is needed |
+
+### Preset recall, save, pan and tilt, and inquiry
+
+| Step | Command | Expected | Result | Notes |
+|---|---|---|---|---|
+| 5 | `uv run ec20-steer recall N` on a saved preset | The camera moves. Note ACK, completion, or both | | Time the move in ms |
+| 6 | `uv run ec20-steer recall N` on a preset that was never saved | Unknown. Note error, ACK, or silence, and whether the camera moves | | |
+| 7 | `uv run ec20-steer save N` on the named preset, then move the camera and `recall N` | The camera returns to the saved position | | |
+| 8 | `uv run ec20-steer position` | Unknown. A completion that carries a position is printed as `pan P tilt T` | | Standard Sony form, not documented for the EC20 |
+| 9 | `uv run ec20-steer moveto P T` with a position read in step 8 | Unknown. Note whether the camera moves, and run step 8 again | | Standard Sony form, not documented for the EC20 |
+
+### Preset range
+
+The docs give three numbers. Presets max is 255 (kb: ec20/ec20-technical-specifications). The web interface shows saved presets out of a maximum, for example "Total 3 / 50" (kb: ec20/ec20-web-interface-overview). The Q-SYS plugin's control panel labels its presets 0 to 11, and its properties show a Number of Presets setting (kb: ec20/control-panel). These rows find what VISCA accepts. They use `recall` only, so nothing is overwritten.
+
+| Step | Command | Expected | Result | Notes |
+|---|---|---|---|---|
+| 10 | `recall 0`, `recall 1`, `recall 11`, `recall 12` | Note the reply for each | | |
+| 11 | `recall 49`, `recall 50`, `recall 51` | Note the reply for each | | Around the maximum in the web interface's example |
+| 12 | `recall 100`, `recall 254` | Note the reply for each | | 254 is the highest number one VISCA byte can carry |
+| 13 | Save a preset in the web interface, note its number there, then `recall` that number and the number below it | Tells whether VISCA preset numbers start at 0 or 1 | | |
+
+### Auto tracking
+
+Tracking is turned on and off in the web interface, and the remote's F3 and F4 keys start and stop it. In Presenter mode, with a saved preset as the tracking start position, the camera returns to that preset when it loses the target for longer than the Target Retention Time. That time defaults to six seconds and can be set up to 10 (kb: ec20/ec20-auto-tracking-in-the-web-interface). The pages don't say what a VISCA recall does while tracking is on.
+
+| Step | Command | Expected | Result | Notes |
+|---|---|---|---|---|
+| 14 | Tracking on in Presenter mode, someone in frame, then `recall N` | Does the camera go to the preset and stay, go and come back, or ignore the recall? | | Same question as T1 step 6 |
+| 15 | Tracking on with a saved preset as the tracking start position, nobody in frame, then `recall N` on another preset | Does the camera stay on the recalled preset or return to the tracking start preset? | | Wait longer than the Target Retention Time set on the camera |
+| 16 | Tracking off in the web interface, then `recall N` | The camera goes to the preset and stays | | The documented way to turn tracking off |
+
+### Recalls in quick succession
+
+| Step | Command | Expected | Result | Notes |
+|---|---|---|---|---|
+| 17 | `recall A`, then `recall B` before the camera has stopped | Unknown. Note where the camera ends, and each reply | | |
+| 18 | `uv run ec20-steer run` with `min_interval_ms: 0` and the `question` scenario | Note whether any recall is dropped or answered with an error | | Use a copy of `config.example.yaml` |
+
+### TCP port 5678
+
+The Port tab lists a TCP port with the default value 5678 and a UDP port with the default value 1259, and doesn't say what either is for (kb: ec20/ec20-network-settings). A third-party repository reports raw VISCA on TCP 5678. That is a report, not a documented fact, until this row says otherwise.
+
+| Step | Command | Expected | Result | Notes |
+|---|---|---|---|---|
+| 19 | `uv run ec20-steer probe-tcp` | Unknown. The command sends the version inquiry with no header and prints the reply, a timeout, or a refused connection | | |
+
 ## Open questions to log
 
 - Does the EC20 send a VISCA completion (0x5y) or only an ACK (0x4y)?
@@ -76,3 +137,7 @@ Bench Dante source: the ceiling array if one is available, or any Dante mic, mix
 - What happens when auto tracking and a preset recall collide (T1 step 6)?
 - How does the array's own hold or dwell setting compare with the router's debounce in the back and forth rows?
 - Is Dante audio embedded in the EC20's HDMI and SDI outputs, or only in its network streams (T5 step 4)?
+- Does the EC20 accept VISCA with no VISCA over IP header on UDP 52381 (T6 steps 2 and 3)?
+- Which preset numbers does VISCA accept, and do they start at 0 or 1 (T6 steps 10 to 13)?
+- What does the EC20 do when a second recall arrives before the first move ends (T6 step 17)?
+- What is TCP port 5678 for, and does it take VISCA (T6 step 19)?
