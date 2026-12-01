@@ -183,7 +183,7 @@ def test_reset_gets_a_control_reply() -> None:
     [
         build_packet(CMD, bytes.fromhex("8101060118180301ff"), 2),
         build_packet(CMD, b"", 2),
-        build_packet(INQUIRY, bytes.fromhex("81090612ff"), 2),
+        build_packet(INQUIRY, bytes.fromhex("81090447ff"), 2),
     ],
 )
 def test_unrecognized_requests_get_no_reply_and_a_note(packet: bytes) -> None:
@@ -528,3 +528,12 @@ def test_listen_error_exits_2(monkeypatch: pytest.MonkeyPatch, capsys: pytest.Ca
     monkeypatch.setattr(cli, "serve", failing_serve)
     assert cli.main(["listen"]) == 2
     assert "can't bind" in capsys.readouterr().err
+
+
+def test_the_pan_and_tilt_messages_are_named_and_answered() -> None:
+    inquiry = decode(build_packet(INQUIRY, bytes.fromhex("81090612ff"), 4))
+    assert inquiry.meaning == "pan and tilt inquiry (camera address 1)"
+    assert [r.hex() for r in replies_for(inquiry)] == ["0111000b00000004" + "9050" + "00" * 8 + "ff"]
+    move = decode(build_packet(CMD, bytes.fromhex("81010602" + "0c0a" + "00010203" + "0f0f0f0e" + "ff"), 5))
+    assert move.meaning == "pan and tilt to a position (camera address 1)"
+    assert len(replies_for(move)) == 2
