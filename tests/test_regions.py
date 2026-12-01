@@ -116,7 +116,7 @@ def test_a_sector_with_one_angle_twice_is_refused() -> None:
 # regions
 
 
-def test_a_region_uses_the_metre_margin_for_boxes_and_the_degree_margin_for_sectors() -> None:
+def test_a_region_uses_the_meter_margin_for_boxes_and_the_degree_margin_for_sectors() -> None:
     box = Region(name="lectern", preset=1, shape=Box(x=(0, 1), y=(0, 1)))
     sector = Region(name="door", preset=2, shape=Sector(azimuth=(0, 20)))
     assert box.contains(at(1.2, 0.5), margin_m=0.3, margin_deg=0)
