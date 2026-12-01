@@ -10,7 +10,7 @@ from pathlib import Path
 
 from ec20_voice_steer.engine import Decision, DecisionEngine
 from ec20_voice_steer.events import PositionEvent
-from ec20_voice_steer.router import Camera, _append
+from ec20_voice_steer.router import Camera, append_line
 from ec20_voice_steer.sources import PositionSource
 from ec20_voice_steer.visca import Reply, ReplyKind
 
@@ -39,7 +39,7 @@ class Steerer:
             line += " reply=" + ("timeout" if reply.kind is ReplyKind.TIMEOUT else "ok")
         self.echo(line)
         if self.log_path is not None:
-            await asyncio.to_thread(_append, self.log_path, line)
+            await asyncio.to_thread(append_line, self.log_path, line)
         return reply
 
 

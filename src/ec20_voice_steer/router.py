@@ -85,11 +85,11 @@ class Router:
         line = f"{time.strftime('%H:%M:%S')} zone={zone} preset={preset} reply={status} {elapsed_ms:.0f}ms"
         self.echo(line)
         if self.log_path is not None:
-            await asyncio.to_thread(_append, self.log_path, line)
+            await asyncio.to_thread(append_line, self.log_path, line)
         return Outcome.RECALLED
 
 
-def _append(path: Path, line: str) -> None:
+def append_line(path: Path, line: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a") as fh:
         fh.write(line + "\n")
