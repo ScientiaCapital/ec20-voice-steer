@@ -4,11 +4,11 @@ from collections.abc import Callable
 
 from ec20_voice_steer.config import SourceConfig
 from ec20_voice_steer.settings import Settings
-from ec20_voice_steer.sources import PositionSource, SourceError, scenario
+from ec20_voice_steer.sources import PositionSource, SourceError, scenario, shure
 
 Builder = Callable[[SourceConfig, Settings], PositionSource]
 
-SOURCES: dict[str, Builder] = {"scenario": scenario.build}
+SOURCES: dict[str, Builder] = {"scenario": scenario.build, "shure": shure.build}
 
 
 def register(name: str, builder: Builder) -> None:
