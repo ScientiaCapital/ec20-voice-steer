@@ -167,7 +167,9 @@ The config file holds the source type, the thresholds, and the regions. It holds
 | `engine.min_level_db` | none | Ignore events quieter than this, when the array reports a level |
 | `engine.require_voice` | false | Ignore events the array marks as not speech |
 
-A region has a `name`, a `preset` from 0 to 254, and a `shape`:
+A region has a `name`, a `preset` from 0 to 254, and a `shape`. It can also have its own `dwell_ms`, which replaces the engine's for that region, and a `priority`. When people in different regions talk at once, the region with the highest priority keeps the shot. With equal priorities, which is the default, the engine goes home.
+
+The shapes:
 
 | Shape | Keys | For |
 |---|---|---|
