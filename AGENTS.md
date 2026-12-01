@@ -73,6 +73,14 @@ uv run ec20-steer --help
 | `src/ec20_voice_steer/listener.py` | The fake EC20 behind `ec20-steer listen`: decodes and answers what an array sends |
 | `src/ec20_voice_steer/cli.py` | The `ec20-steer` command, with the key and mic stand-ins for the array |
 | `src/ec20_voice_steer/settings.py` | The camera address and timeout from `.env` |
+| `src/ec20_voice_steer/events.py` | The one event shape every position source produces |
+| `src/ec20_voice_steer/regions.py` | The regions that map to a preset: boxes, polygons, and angular sectors |
+| `src/ec20_voice_steer/engine.py` | The decision engine: dwell, hysteresis, silence, crosstalk, cooldown, and the recall rate limit |
+| `src/ec20_voice_steer/steer.py` | Carries decisions to the camera, or only prints them in a dry run |
+| `src/ec20_voice_steer/config.py` | The bridge config file, read from YAML, with no addresses in it |
+| `src/ec20_voice_steer/scenarios.py` | Scripted talkers in an example room, for dry runs and tests |
+| `src/ec20_voice_steer/sources/` | Position sources, the reconnect loop, and the registry that picks one by `source.type` |
+| `config.example.yaml` | An example bridge config that runs with nothing on the bench |
 | `docs/test-plan.md` | The bench tests T1 to T5 and the open questions |
 | `.claude/agents/` | The bench team: runner, fact-checker, Edge observer, results scribe, rules reviewer (see `CLAUDE.md`) |
 | `.claude/hooks/` | Edge write guard and redaction (from the Edge Claude Kit), secrets hook |
