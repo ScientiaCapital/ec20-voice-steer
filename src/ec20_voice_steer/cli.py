@@ -1,8 +1,9 @@
-"""Command line: `ec20-steer version | save N | recall N | home | route [--mic] | listen`.
+"""Command line: `ec20-steer version | save N | recall N | home | route [--mic] | run | listen`.
 
 Every command except `listen` sends VISCA over IP to one camera address. Use a bench EC20 only. `listen` plays
 the camera instead: it binds a local UDP port, decodes what a sender such as a ceiling array sends, and never
-contacts a camera.
+contacts a camera. With `--dry-run` no command contacts a camera: `run` prints its decisions and the others
+print what they would have sent.
 """
 
 import argparse
@@ -13,9 +14,14 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from ec20_voice_steer import __version__
+from ec20_voice_steer.config import ConfigError, load_config
+from ec20_voice_steer.engine import DecisionEngine
 from ec20_voice_steer.listener import ListenError, serve
 from ec20_voice_steer.router import WIDE, Router, load_zone_config
 from ec20_voice_steer.settings import SettingsError, TargetError, check_target, load_settings
+from ec20_voice_steer.sources import SourceError
+from ec20_voice_steer.sources.registry import make_source
+from ec20_voice_steer.steer import Steerer, run_bridge
 from ec20_voice_steer.visca import MAX_PRESET, PORT, ReplyKind, ViscaIP, parse_reply
 
 
@@ -36,6 +42,7 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="allow a public (non-private) camera address; multicast and broadcast are always refused",
     )
+    ap.add_argument("--dry-run", action="store_true", help="contact no camera: print what would be sent instead")
     ap.add_argument("-V", "--package-version", action="version", version=f"ec20-voice-steer {__version__}")
     sub = ap.add_subparsers(dest="command", required=True)
     sub.add_parser("version", help="send the VISCA version inquiry (a safe first check)")
@@ -48,6 +55,9 @@ def build_parser() -> argparse.ArgumentParser:
     route.add_argument("--log", type=Path, default=Path("docs/run.log"), help="append each recall here")
     route.add_argument("--mic", action="store_true", help="laptop mic level trigger instead of keys (needs [mic])")
     route.add_argument("--threshold", type=float, default=0.05, help="mic RMS above this is zone 1, else zone 2")
+    run = sub.add_parser("run", help="read talker positions from the source in a config file and steer the camera")
+    run.add_argument("--config", type=Path, required=True, help="bridge config file (see config.example.yaml)")
+    run.add_argument("--log", type=Path, default=Path("docs/run.log"), help="append each decision here")
     listen = sub.add_parser("listen", help="play the camera: decode VISCA a sender (such as an array) sends here")
     listen.add_argument(
         "--bind",
@@ -134,9 +144,23 @@ async def _run_mic(router: Router, threshold: float) -> None:
             await router.event(await zones.get())
 
 
+async def _run(args: argparse.Namespace, cam: ViscaIP | None) -> int:
+    """`run` with no camera is the dry run. The source is built before anything is sent, so a bad config
+    file moves nothing."""
+    cfg = await asyncio.to_thread(load_config, args.config)
+    source = make_source(cfg.source, load_settings())
+    await run_bridge(source, DecisionEngine(cfg.engine, cfg.regions), Steerer(cam, log_path=args.log))
+    return 0
+
+
 async def _main(args: argparse.Namespace) -> int:
     if args.command == "listen":
         return await _listen(args)
+    if args.dry_run:
+        if args.command == "run":
+            return await _run(args, None)
+        print(f"dry run: {args.command} not sent")
+        return 0
     settings = load_settings()
     ip = args.ip or settings.ip
     if not ip:
@@ -147,8 +171,12 @@ async def _main(args: argparse.Namespace) -> int:
     except TargetError as exc:
         print(exc, file=sys.stderr)
         return 2
+    if args.command == "run":
+        await asyncio.to_thread(load_config, args.config)
     cam = await ViscaIP.open(ip, args.port or settings.port, args.timeout or settings.timeout_s)
     try:
+        if args.command == "run":
+            return await _run(args, cam)
         if args.command == "route":
             router = Router(cam, load_zone_config(args.config), log_path=args.log)
             await (_run_mic(router, args.threshold) if args.mic else _run_keys(router))
@@ -162,7 +190,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         return asyncio.run(_main(args))
-    except SettingsError as exc:
+    except (SettingsError, ConfigError, SourceError) as exc:
         print(exc, file=sys.stderr)
         return 2
     except KeyboardInterrupt:
