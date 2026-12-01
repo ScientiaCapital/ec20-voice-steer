@@ -64,6 +64,7 @@ These are in `docs/test-plan.md`:
 - T4: A real ATND1061DAN in place of the laptop.
 - T5: Dante audio from the array into the EC20, then to Pearl Nano over RTSP or SRT.
 - T6: What the EC20 does with each VISCA message, with and without the header, across the preset range, and while tracking is on.
+- T7: Zone tracking alone, and Zone tracking together with voice steering.
 
 ## Unknown
 

@@ -130,6 +130,44 @@ The Port tab lists a TCP port with the default value 5678 and a UDP port with th
 |---|---|---|---|---|
 | 19 | `uv run ec20-steer probe-tcp` | Unknown. The command sends the version inquiry with no header and prints the reply, a timeout, or a refused connection | | |
 
+## T7: Zone tracking, alone and with voice steering
+
+Zone tracking is the EC20's own, video-based way to pick a shot. The tracked area is divided into up to four zones, A to D, each with a saved camera position, and when the tracking target enters a zone the camera calls that zone's position. One zone is the Tracking Start Area: the camera goes there when tracking is turned on and returns there when the target is lost. Tracking has to be off while the zones are set up (kb: ec20/ec20-auto-tracking-in-the-web-interface).
+
+This test answers two questions. Can Zone tracking alone keep the camera on the person at the front of a room while other people move in the seats? And can it run at the same time as voice steering, with Zone tracking following the presenter and a voice recall taking the shot for a question from the seats? The pages don't say what a VISCA recall does while Zone tracking is on.
+
+Set up two zones at the front, a lectern and a board, and none over the seats. Save one more preset, outside the zones, that frames the seats. Write the date and the firmware version beside the results.
+
+### Zone tracking alone
+
+| Step | What to do | Expected | Result | Notes |
+|---|---|---|---|---|
+| 1 | Tracking on in Zone mode. One person walks from the lectern zone to the board zone and back | The camera calls each zone's position as the person enters it | | Documented behavior |
+| 2 | The person at the front stands still while a second person walks around in the seats | Unknown. Does the camera stay on the zone at the front? | | The case a lecture room cares about |
+| 3 | The person at the front leaves the frame | The camera moves to the Tracking Start Area | | Note how long it waits |
+| 4 | Two people stand in two different zones | Unknown. Note which zone the camera shows and whether it switches | | |
+
+### Zone tracking with a voice recall
+
+| Step | What to do | Expected | Result | Notes |
+|---|---|---|---|---|
+| 5 | Zone tracking on, someone in the lectern zone, then `uv run ec20-steer recall N` on the seats preset | Unknown. Does the camera go to the seats preset and stay, go and come back, or ignore the recall? | | Note each reply |
+| 6 | The same as step 5, with nobody in any zone | Unknown. Does the camera stay on the seats preset or return to the Tracking Start Area? | | |
+| 7 | After step 5, the person in the lectern zone moves to the board zone | Unknown. Does Zone tracking take the shot back? | | This is the handover the combined setup needs |
+| 8 | Tracking off in the web interface, `recall N`, then tracking on again | The recall holds while tracking is off. Note what the camera does when tracking comes back on | | Tracking can also be stopped and started with the remote's F4 and F3 keys |
+
+### Which setup fits
+
+Fill this in from the rows above and from T6 steps 14 to 16.
+
+| Setup | Who moves the camera | Works if | Verdict |
+|---|---|---|---|
+| Voice only | `ec20-steer run`, from the array's positions | A recall holds with tracking off (T6 step 16) | |
+| Zone only | The EC20's Zone tracking | The camera stays on the front zones while people move in the seats (step 2) | |
+| Both | Zone tracking at the front, voice recalls for the seats | A recall holds while Zone tracking is on, and Zone tracking takes the shot back (steps 5 and 7) | |
+
+`ec20-steer` can't turn tracking on or off. The documented controls are the web interface and the remote. If a recall only holds with tracking off, the combined setup needs a way to switch tracking from software, and no Epiphan page read for this plan documents one.
+
 ## Open questions to log
 
 - Does the EC20 send a VISCA completion (0x5y) or only an ACK (0x4y)?
@@ -141,3 +179,5 @@ The Port tab lists a TCP port with the default value 5678 and a UDP port with th
 - Which preset numbers does VISCA accept, and do they start at 0 or 1 (T6 steps 10 to 13)?
 - What does the EC20 do when a second recall arrives before the first move ends (T6 step 17)?
 - What is TCP port 5678 for, and does it take VISCA (T6 step 19)?
+- Does Zone tracking keep the camera on the front of the room while people move in the seats (T7 step 2)?
+- Does a preset recall hold while Zone tracking is on, and does Zone tracking take the shot back afterward (T7 steps 5 and 7)?

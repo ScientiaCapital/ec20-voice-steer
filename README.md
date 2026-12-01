@@ -38,6 +38,7 @@ Rooms are often specified today with a tracking processor whose only job is to t
 | T4 | Does a real ceiling array do the same thing? | Waiting on an array |
 | T5 | Can the EC20 bring the array's Dante audio to a Pearl Nano, which has no Dante input? | Bench test |
 | T6 | What does the EC20 do with each VISCA message: with and without the header, across the preset range, and while tracking is on? | Built, not yet run on a real EC20 |
+| T7 | Can the EC20's own Zone tracking hold the shot on the front of a room, alone or together with voice steering? | Bench test |
 
 Each row is written out in the [test plan](docs/test-plan.md), with a place for the results.
 
