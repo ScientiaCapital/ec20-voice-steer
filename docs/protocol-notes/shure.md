@@ -1,0 +1,67 @@
+# Shure MXA talker positions
+
+What `sources/shure.py` relies on, where each fact comes from, and what nobody has checked yet.
+
+Source for everything under "Documented": Shure's MXA920 Command Strings, version 0.5 (2023-C), sections "Using a
+third-party control system" and "Talker position". The MXA925 document was not read. Shure's MXA925 pages need a
+browser, and the copy on hand was the MXA920 one. Nothing here has run against an array.
+
+## Documented (MXA920 command strings, version 0.5)
+
+- The array takes command strings over TCP on port 2202, at its Control IP address.
+- Telnet clients must set Telnet negotiation to disabled or passive. The adapter opens a plain TCP connection and
+  doesn't negotiate.
+- The first command from some clients may return an error, and sending it again works. The adapter sends the
+  rate command a second time after one `< REP ERR >` and stops after a second one.
+- `< SET TALKER_POSITION_RATE rate >` turns reporting on. The rate is 0 (off, the default) or 100 to 99999 ms. The
+  reply is `< REP TALKER_POSITION_RATE nnnnn >`, always five digits. For an invalid rate the array reports its
+  current setting. The setting persists across power cycles.
+- `< SAMPLE TALKER_POSITIONS ... >` carries one or more sets of six values: lobe (1 to 8), coverage area (1 to 8
+  with automatic coverage on, 0 with it off), X, Y, Z, and a reserved value set to 0. Several talkers in one
+  reporting period arrive in one frame.
+- X, Y, and Z are centimeters from the center of the array. X and Y run from -1524 to 1524. Z is the distance down
+  from the array, 0 to 914.
+- On a square array X is parallel to the LED bar and Y is perpendicular to it. On a round array X is 45 degrees to
+  the LED bar.
+- With no active talker in a reporting period there is no report. Talkers outside coverage areas or lobes are not
+  reported.
+- Shure's printed example, used as the parser's test fixture:
+  `< SAMPLE TALKER_POSITIONS 1 2 -1524 321 914 0 2 3 123 -321 914 0 >`
+- Shure's tips for camera systems: talkers up to 16 ft (4.9 m) from the array, about 10 ft (3 m) for framing one
+  talker, and no more than 90 degrees off-axis.
+
+## Reported, not re-read here
+
+These came from earlier research into Shure's MXA920 user guide. They are not in the command strings document, and
+they were not checked for this note.
+
+- Designer's "Optimize tracking" groups up to four arrays of the same model, and only the reporter array sends
+  talker positions for the group. The adapter would connect to the reporter only.
+- Round arrays report positions slightly less accurately than square ones.
+- The ceiling height entered in Designer must be correct.
+- A `TALKER_POSITION_SENSITIVITY` command. It isn't in version 0.5 of the MXA920 command strings. The adapter
+  doesn't send it.
+
+## Unverified
+
+- Whether the MXA925 uses the same commands, field order, and ranges as the MXA920.
+- The axis orientation on a real array. The `frame` in the config file (rotation and flips) absorbs a difference
+  without a code change.
+- Whether an array accepts more than one connection at a time.
+- How a reporter array orders positions from the other arrays in its group.
+
+## What the adapter changes on the array
+
+It sets the talker position rate, and that setting persists across power cycles. It doesn't restore the previous
+rate when it disconnects. It sends no other command.
+
+## What a Shure MXA925 site needs to provide
+
+- The Control IP address of the array, or of the reporter array if Optimize tracking is used. It goes in `.env` as
+  `EC20_STEER_SOURCE_HOST`, never in a tracked file.
+- The array's firmware version.
+- Whether Optimize tracking is used, and which array is the reporter.
+- The ceiling height set in Designer.
+- Whether the array is square or round, and which way its LED bar points in the room.
+- A floor plan with the array's position, and the spots that should each get a camera preset.
+- Which EC20 presets to store for those spots, and which preset is the wide shot.
