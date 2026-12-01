@@ -1,0 +1,39 @@
+# Example bridge config for `ec20-steer run`. Copy to config.yaml (gitignored) and edit.
+# No addresses or credentials belong in this file. The camera address stays in .env.
+#
+# The room here is made up and matches the scripted scenarios: positions are meters, x runs left to right
+# along the front wall and y runs from the front wall toward the back of the room.
+
+source:
+  type: scenario        # plays a script, so this file works with nothing on the bench
+  scenario: walk        # walk, question, two-talkers or silence
+
+engine:
+  home_preset: 0        # the wide shot, used on silence and when more than one talker is active
+  dwell_ms: 800         # a talker must stay in a new region this long before the shot changes
+  hysteresis_m: 0.3     # a talker stays in their region until this far outside it (boxes, polygons)
+  hysteresis_deg: 5.0   # the same margin for angular sectors
+  silence_ms: 5000      # no talker in any region for this long: go home
+  crosstalk_ms: 1500    # talkers trading between regions inside this window: go home. 0 turns it off
+  cooldown_ms: 0        # after leaving a preset, wait this long before returning to it
+  min_interval_ms: 1000 # at least this long between any two recalls
+  min_level_db: null    # ignore events quieter than this, when the array reports a level
+  require_voice: false  # ignore events the array marks as not speech
+
+regions:
+  - name: lectern
+    preset: 1
+    shape: {kind: box, x: [-1.0, 1.0], y: [0.0, 1.5]}
+  - name: board
+    preset: 2
+    shape: {kind: box, x: [1.5, 4.0], y: [0.0, 1.5]}
+  - name: seats
+    preset: 3
+    shape:
+      kind: polygon
+      points: [[-4.0, 3.0], [4.0, 3.0], [4.0, 8.0], [-4.0, 8.0]]
+  # An array that reports angles uses sectors. Azimuth runs from the first angle up to the second, and
+  # may pass through 0.
+  # - name: door side
+  #   preset: 4
+  #   shape: {kind: sector, azimuth: [330, 30], elevation: [20, 70]}
