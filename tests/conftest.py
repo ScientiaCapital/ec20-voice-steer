@@ -38,6 +38,37 @@ class FakeTransport:
         self.closed = True
 
 
+class PipeWriter:
+    """The writing end of an in-memory connection. What is written here arrives at the other side's reader."""
+
+    def __init__(self, peer: asyncio.StreamReader) -> None:
+        self.sent = bytearray()
+        self.closed = False
+        self._peer = peer
+
+    def write(self, data: bytes) -> None:
+        self.sent += data
+        if not self.closed:
+            self._peer.feed_data(data)
+
+    async def drain(self) -> None:
+        await asyncio.sleep(0)
+
+    def close(self) -> None:
+        if not self.closed:
+            self.closed = True
+            self._peer.feed_eof()
+
+
+Stream = tuple[asyncio.StreamReader, PipeWriter]
+
+
+def memory_pipe() -> tuple[Stream, Stream]:
+    """A connection with no socket: two ends, each a reader and a writer, joined in memory."""
+    a, b = asyncio.StreamReader(), asyncio.StreamReader()
+    return (a, PipeWriter(b)), (b, PipeWriter(a))
+
+
 def fake_camera(replies: list[bytes | None] | None = None, timeout_s: float = 0.01) -> tuple[ViscaIP, FakeTransport]:
     inbox: asyncio.Queue[bytes] = asyncio.Queue()
     transport = FakeTransport(inbox, replies)

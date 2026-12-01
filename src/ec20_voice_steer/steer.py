@@ -10,6 +10,7 @@ from pathlib import Path
 
 from ec20_voice_steer.engine import Decision, DecisionEngine
 from ec20_voice_steer.events import PositionEvent
+from ec20_voice_steer.listener import say
 from ec20_voice_steer.router import Camera, append_line
 from ec20_voice_steer.sources import PositionSource
 from ec20_voice_steer.visca import Reply, ReplyKind
@@ -22,7 +23,7 @@ class Steerer:
         self,
         cam: Camera | None,
         log_path: Path | None = None,
-        echo: Callable[[str], None] = print,
+        echo: Callable[[str], None] = say,
     ) -> None:
         self.cam, self.log_path, self.echo = cam, log_path, echo
         self.decisions: list[Decision] = []

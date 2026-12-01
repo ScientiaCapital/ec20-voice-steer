@@ -1,9 +1,9 @@
-"""Command line: `ec20-steer version | save N | recall N | home | route [--mic] | run | listen`.
+"""Command line: `ec20-steer version | save N | recall N | home | route [--mic] | run | mock | listen`.
 
-Every command except `listen` sends VISCA over IP to one camera address. Use a bench EC20 only. `listen` plays
-the camera instead: it binds a local UDP port, decodes what a sender such as a ceiling array sends, and never
-contacts a camera. With `--dry-run` no command contacts a camera: `run` prints its decisions and the others
-print what they would have sent.
+Every command except `listen` and `mock` sends VISCA over IP to one camera address. Use a bench EC20 only.
+`listen` plays the camera instead: it binds a local UDP port, decodes what a sender such as a ceiling array sends,
+and never contacts a camera. `mock` plays an array on a local TCP port and contacts nothing. With `--dry-run` no
+command contacts a camera: `run` prints its decisions and the others print what they would have sent.
 """
 
 import argparse
@@ -17,7 +17,9 @@ from ec20_voice_steer import __version__
 from ec20_voice_steer.config import ConfigError, load_config
 from ec20_voice_steer.engine import DecisionEngine
 from ec20_voice_steer.listener import ListenError, serve
+from ec20_voice_steer.mocks import MOCKS, serve_mock
 from ec20_voice_steer.router import WIDE, Router, load_zone_config
+from ec20_voice_steer.scenarios import SCENARIOS
 from ec20_voice_steer.settings import SettingsError, TargetError, check_target, load_settings
 from ec20_voice_steer.sources import SourceError
 from ec20_voice_steer.sources.registry import make_source
@@ -58,6 +60,11 @@ def build_parser() -> argparse.ArgumentParser:
     run = sub.add_parser("run", help="read talker positions from the source in a config file and steer the camera")
     run.add_argument("--config", type=Path, required=True, help="bridge config file (see config.example.yaml)")
     run.add_argument("--log", type=Path, default=Path("docs/run.log"), help="append each decision here")
+    mock = sub.add_parser("mock", help="play an array: speak its protocol on a local port and run a scenario")
+    mock.add_argument("--source", required=True, choices=sorted(MOCKS), help="which array to play")
+    mock.add_argument("--scenario", default="walk", choices=sorted(SCENARIOS), help="what the talkers do")
+    mock.add_argument("--bind", default="127.0.0.1", help="local address to listen on (default: this machine only)")
+    mock.add_argument("--port", dest="mock_port", type=int, help="TCP port (default: the array's documented port)")
     listen = sub.add_parser("listen", help="play the camera: decode VISCA a sender (such as an array) sends here")
     listen.add_argument(
         "--bind",
@@ -156,6 +163,13 @@ async def _run(args: argparse.Namespace, cam: ViscaIP | None) -> int:
 async def _main(args: argparse.Namespace) -> int:
     if args.command == "listen":
         return await _listen(args)
+    if args.command == "mock":
+        try:
+            await serve_mock(args.source, args.scenario, args.bind, args.mock_port)
+        except ListenError as exc:
+            print(exc, file=sys.stderr)
+            return 2
+        return 0
     if args.dry_run:
         if args.command == "run":
             return await _run(args, None)
