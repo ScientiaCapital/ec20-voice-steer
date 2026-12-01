@@ -4,6 +4,7 @@ This file holds no addresses and no credentials. Those stay in `.env`, read thro
 can be shared or committed as an example without naming a device.
 """
 
+import math
 from pathlib import Path
 from typing import Self
 
@@ -14,12 +15,49 @@ from ec20_voice_steer.engine import EngineConfig
 from ec20_voice_steer.regions import Region
 
 
+class RoomFrame(BaseModel):
+    """Where an array sits in the room, so its own coordinates can be turned into room meters.
+
+    The array reports x and y from its own center and z as the distance down from itself. Flips are applied
+    first, then the rotation, then the offset.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    offset_x_m: float = 0.0
+    offset_y_m: float = 0.0
+    """Where the array's center is on the room's floor plan."""
+    rotation_deg: float = 0.0
+    """How far the array's x axis is turned from the room's x axis, counterclockwise seen from above."""
+    flip_x: bool = False
+    flip_y: bool = False
+    height_m: float | None = Field(default=None, gt=0)
+    """The array's height above the floor. Without it, events carry no height."""
+
+    def to_room(self, x: float, y: float, z_down: float | None = None) -> tuple[float, float, float | None]:
+        x, y = (-x if self.flip_x else x), (-y if self.flip_y else y)
+        cos, sin = math.cos(math.radians(self.rotation_deg)), math.sin(math.radians(self.rotation_deg))
+        z = None if self.height_m is None or z_down is None else self.height_m - z_down
+        return x * cos - y * sin + self.offset_x_m, x * sin + y * cos + self.offset_y_m, z
+
+    def from_room(self, x: float, y: float, z: float | None = None) -> tuple[float, float, float | None]:
+        """The reverse of `to_room`. The mock arrays use it to say where a scripted talker is."""
+        x, y = x - self.offset_x_m, y - self.offset_y_m
+        cos, sin = math.cos(math.radians(self.rotation_deg)), math.sin(math.radians(self.rotation_deg))
+        x, y = x * cos + y * sin, -x * sin + y * cos
+        z_down = None if self.height_m is None or z is None else self.height_m - z
+        return (-x if self.flip_x else x), (-y if self.flip_y else y), z_down
+
+
 class SourceConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     type: str
     scenario: str | None = None
     """Which scripted scenario to play. Only the `scenario` source reads this."""
+    rate_ms: int = Field(default=200, ge=100, le=99999)
+    """How often the array should report positions, for arrays that let the reader choose."""
+    frame: RoomFrame = Field(default_factory=RoomFrame)
 
 
 class BridgeConfig(BaseModel):

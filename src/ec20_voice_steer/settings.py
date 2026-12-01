@@ -18,6 +18,10 @@ class Settings(BaseSettings):
     ip: str | None = None
     port: int = Field(default=PORT, ge=1, le=65535)
     timeout_s: float = Field(default=1.0, gt=0, le=10)
+    source_host: str | None = None
+    """The array's control address. No default, for the same reason as the camera address."""
+    source_port: int | None = Field(default=None, ge=1, le=65535)
+    """Leave unset to use the array's documented port."""
 
 
 class SettingsError(Exception):
@@ -49,9 +53,10 @@ class TargetError(Exception):
 
 LIMITED_BROADCAST = ipaddress.IPv4Address("255.255.255.255")
 TARGET = "the camera address (--ip or EC20_STEER_IP)"
+SOURCE = "the array address (EC20_STEER_SOURCE_HOST)"
 
 
-def check_target(address: str, allow_public: bool = False) -> str:
+def check_target(address: str, allow_public: bool = False, what: str = TARGET, sends: str = "VISCA goes to") -> str:
     """Refuse an address that isn't one unicast camera, and a public one unless `allow_public` is set.
 
     Multicast, broadcast and unspecified addresses are refused outright. Directed subnet broadcasts can't be told
@@ -60,13 +65,16 @@ def check_target(address: str, allow_public: bool = False) -> str:
     try:
         ip = ipaddress.ip_address(address)
     except ValueError:
-        raise TargetError(f"{TARGET} is not an IP address") from None
+        raise TargetError(f"{what} is not an IP address") from None
+    one = f"{sends} one device" if what != TARGET else f"{sends} one camera"
     if ip.is_multicast:
-        raise TargetError(f"{TARGET} is a multicast address; VISCA goes to one camera")
+        raise TargetError(f"{what} is a multicast address; {one}")
     if ip == LIMITED_BROADCAST:
-        raise TargetError(f"{TARGET} is the broadcast address; VISCA goes to one camera")
+        raise TargetError(f"{what} is the broadcast address; {one}")
     if ip.is_unspecified:
-        raise TargetError(f"{TARGET} is the unspecified address; VISCA goes to one camera")
+        raise TargetError(f"{what} is the unspecified address; {one}")
     if not ip.is_private and not allow_public:
+        if what != TARGET:
+            raise TargetError(f"{what} is a public address; an array is read on the bench or room network only")
         raise TargetError(f"{TARGET} is a public address; pass --allow-public if the bench EC20 really is there")
     return address
