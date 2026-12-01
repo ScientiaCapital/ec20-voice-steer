@@ -52,3 +52,9 @@ regions:
   # - name: door side
   #   preset: 4
   #   shape: {kind: sector, azimuth: [330, 30], elevation: [20, 70]}
+  #
+  # The same three spots as sectors, for `source.type: sennheiser` against `ec20-steer mock --source
+  # sennheiser`. These angles are the mock's own. Make real ones with `ec20-steer calibrate`.
+  # - {name: lectern, preset: 1, shape: {kind: sector, azimuth: [250, 290]}}
+  # - {name: board, preset: 2, shape: {kind: sector, azimuth: [300, 340]}}
+  # - {name: seats, preset: 3, shape: {kind: sector, azimuth: [60, 120]}}
