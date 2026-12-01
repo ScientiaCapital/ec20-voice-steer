@@ -5,7 +5,7 @@ A `Steerer` built without a camera is the dry run. It has nothing to send with, 
 
 import asyncio
 import time
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 from ec20_voice_steer.engine import Decision, DecisionEngine
@@ -69,7 +69,7 @@ async def run_bridge(
     steerer: Steerer,
     clock: Callable[[], float] = time.monotonic,
     tick_s: float = 0.1,
-    on_event: Callable[[PositionEvent], None] | None = None,
+    on_event: Callable[[PositionEvent], Awaitable[None] | None] | None = None,
 ) -> None:
     """Feed the source's events to the engine until the source ends, and act on each decision.
 
@@ -102,7 +102,9 @@ async def run_bridge(
                 break
             await act(engine.tick(ev.monotonic))
             if on_event is not None:
-                on_event(ev)
+                seen = on_event(ev)
+                if seen is not None:
+                    await seen
             await act(engine.feed(ev))
         await task
         await act(engine.tick(clock()))

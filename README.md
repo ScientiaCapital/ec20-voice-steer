@@ -187,6 +187,8 @@ The defaults are starting values. None has been tuned on a bench.
 uv run ec20-steer capture --config config.yaml --out captures/room.capture.jsonl
 ```
 
+`run` and `watch` take `--capture FILE` as well, which records over the same connection that steers. Use that in a real room, and don't point two readers at one array at the same time.
+
 To play it back, set `source.type: replay` and `source.capture` to the file, then run the bridge with `--dry-run`. A capture from a Shure array is read again from the array's own text, through the `frame` in the config file at the time of the replay. So if the frame turns out to be wrong, correct it and replay. There is no need to record again.
 
 A capture holds positions and angles, and no audio. It can still say where people stood in a real room, so `captures/` and `*.capture.jsonl` are gitignored. Commit one as a test fixture only after checking it by hand.

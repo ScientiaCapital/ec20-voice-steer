@@ -6,7 +6,7 @@ import pytest
 from test_bridge import EXAMPLE, Clock
 
 from ec20_voice_steer import cli
-from ec20_voice_steer.capture import CaptureError, capture, end_line, from_line, read_capture, to_line
+from ec20_voice_steer.capture import CaptureError, Recorder, capture, end_line, from_line, read_capture, to_line
 from ec20_voice_steer.config import RoomFrame, SourceConfig, load_config
 from ec20_voice_steer.engine import DecisionEngine
 from ec20_voice_steer.events import PositionEvent, Units
@@ -202,3 +202,36 @@ def test_a_capture_appended_to_twice_keeps_the_last_stop(tmp_path: Path) -> None
     out.write_text("\n".join([ev, end_line(4.0), ev, end_line(9.5)]) + "\n")
     records, end = read_capture(out)
     assert (len(records), end) == (2, 9.5)
+
+
+# recording while steering
+
+
+async def test_a_recorder_on_the_bridge_captures_what_the_bridge_read(tmp_path: Path) -> None:
+    source, clock = scenario("silence")
+    out = tmp_path / "c.jsonl"
+    recorder = Recorder(out, clock=clock)
+    cfg = load_config(EXAMPLE)
+    steerer = Steerer(None, echo=lambda _: None)
+    await run_bridge(source, DecisionEngine(cfg.engine, cfg.regions), steerer, clock=clock, on_event=recorder)
+    recorder.close()
+    recorder.close()
+    records, end = read_capture(out)
+    assert (len(records), recorder.count) == (10, 10)
+    assert end == pytest.approx(10.0)
+    again, again_clock = replay(out)
+    assert await decisions(again, again_clock) == [d.preset for d in steerer.decisions] == [1, 0]
+
+
+def test_run_and_watch_can_record_while_they_read(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    monkeypatch.setitem(SCENARIOS, "blip", lambda: [Step(0.0, (Talker(1, 0.0, 0.8, 1.6),))] * 3)
+    live = tmp_path / "live.yaml"
+    live.write_text(EXAMPLE.read_text().replace("scenario: walk ", "scenario: blip "))
+    for command in ("run", "watch"):
+        out = tmp_path / f"{command}.capture.jsonl"
+        assert cli.main(["--dry-run", command, "--config", str(live), "--capture", str(out)]) == 0
+        records, end = read_capture(out)
+        assert len(records) == 3 and end is not None
+    capsys.readouterr()

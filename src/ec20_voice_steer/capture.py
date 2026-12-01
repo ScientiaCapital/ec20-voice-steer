@@ -71,6 +71,28 @@ def read_capture(path: Path) -> tuple[list[tuple[float, PositionEvent]], float |
     return records, end
 
 
+class Recorder:
+    """Writes events to a capture file as something else reads them, so one connection can steer and record.
+    Call it with each event, and `close` it when the session ends."""
+
+    def __init__(self, out: Path, clock: Callable[[], float] = time.monotonic) -> None:
+        self.out, self.clock = out, clock
+        self.count = 0
+        self._started: float | None = None
+
+    async def __call__(self, ev: PositionEvent) -> None:
+        if self._started is None:
+            self._started = ev.monotonic
+        await asyncio.to_thread(append_line, self.out, to_line(ev, self._started))
+        self.count += 1
+
+    def close(self) -> None:
+        """Mark when the capture stopped. One short line, written directly, because this runs at shutdown."""
+        if self._started is not None:
+            append_line(self.out, end_line(self.clock() - self._started))
+            self._started = None
+
+
 async def capture(
     source: PositionSource,
     out: Path,
