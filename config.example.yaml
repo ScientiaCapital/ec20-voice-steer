@@ -8,6 +8,21 @@ source:
   type: scenario        # plays a script, so this file works with nothing on the bench
   scenario: walk        # walk, question, two-talkers or silence
 
+# To read a Shure MXA array instead, set EC20_STEER_SOURCE_HOST in .env and use:
+#
+# source:
+#   type: shure
+#   rate_ms: 200          # how often the array reports positions, 100 to 99999
+#   frame:                # where the array is in the room, to turn its centimeters into room meters
+#     offset_x_m: 0.0     # the array's center on the floor plan
+#     offset_y_m: 3.0
+#     rotation_deg: 0.0   # how far the array's x axis is turned from the room's x axis
+#     flip_x: false
+#     flip_y: false
+#     height_m: 3.0       # the array's height above the floor
+#
+# `ec20-steer mock --source shure` plays an array with exactly this frame on this machine.
+
 engine:
   home_preset: 0        # the wide shot, used on silence and when more than one talker is active
   dwell_ms: 800         # a talker must stay in a new region this long before the shot changes
