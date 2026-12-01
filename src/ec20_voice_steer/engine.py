@@ -74,6 +74,10 @@ class DecisionEngine:
             self.cfg.min_level_db is not None and ev.level_db is not None and ev.level_db < self.cfg.min_level_db
         )
 
+    def region_at(self, ev: PositionEvent) -> Region | None:
+        """The first region that contains this event, with no margin and no memory. For showing, not deciding."""
+        return next((r for r in self.regions if r.contains(ev)), None)
+
     def feed(self, ev: PositionEvent) -> Decision | None:
         if not self.accepts(ev):
             return None

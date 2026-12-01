@@ -1,10 +1,10 @@
 """Command line: `ec20-steer version | save N | recall N | home | position | moveto | probe-tcp | route | run |
-calibrate | mock | listen`.
+watch | calibrate | capture | mock | listen`.
 
 `version`, `save`, `recall`, `home`, `position`, `moveto`, `probe-tcp`, `route` and `run` send to one camera
 address. Use a bench EC20 only. `listen` plays the camera: it binds a local UDP port, decodes what a sender such
 as a ceiling array sends, and never contacts a camera. `mock` plays an array on a local TCP port and contacts
-nothing. `calibrate` reads an array and writes a region to the config file, and contacts no camera. With
+nothing. `calibrate`, `capture` and `watch` read an array and contact no camera. With
 `--dry-run` no command contacts a camera: `run` prints its decisions and the others print what they would have
 done.
 """
@@ -28,7 +28,7 @@ from ec20_voice_steer.scenarios import SCENARIOS
 from ec20_voice_steer.settings import SettingsError, TargetError, check_target, load_settings
 from ec20_voice_steer.sources import SourceError
 from ec20_voice_steer.sources.registry import make_source
-from ec20_voice_steer.steer import Steerer, run_bridge
+from ec20_voice_steer.steer import Steerer, describe, run_bridge
 from ec20_voice_steer.visca import MAX_PRESET, PORT, Framing, ReplyKind, ViscaIP, parse_pan_tilt, probe_tcp
 
 
@@ -83,6 +83,8 @@ def build_parser() -> argparse.ArgumentParser:
     cal.add_argument("--preset", type=_preset, required=True, metavar="N", help="the EC20 preset for this region")
     cal.add_argument("--samples", type=int, default=25, help="how many position samples to record (default 25)")
     cal.add_argument("--wait", type=float, default=30.0, help="give up after this many seconds (default 30)")
+    watch = sub.add_parser("watch", help="show each position, the region it is in, and each decision. No camera")
+    watch.add_argument("--config", type=Path, required=True, help="bridge config file")
     cap = sub.add_parser("capture", help="record what the array reports to a file, to play back later")
     cap.add_argument("--config", type=Path, required=True, help="bridge config file that names the source")
     cap.add_argument("--out", type=Path, required=True, help="capture file to append to (keep it out of git)")
@@ -220,6 +222,16 @@ async def _calibrate(args: argparse.Namespace) -> int:
     return 0
 
 
+async def _watch(args: argparse.Namespace) -> int:
+    """The live view for calibrating and tuning. It is always a dry run: there is no camera to send to."""
+    cfg = await asyncio.to_thread(load_config, args.config)
+    source = make_source(cfg.source, load_settings())
+    engine = DecisionEngine(cfg.engine, cfg.regions)
+    steerer = Steerer(None, echo=lambda line: print(f">>> {line}", flush=True))
+    await run_bridge(source, engine, steerer, on_event=lambda ev: print(describe(ev, engine), flush=True))
+    return 0
+
+
 async def _capture(args: argparse.Namespace) -> int:
     """Reads the array only and contacts no camera. The file holds positions, never audio."""
     cfg = await asyncio.to_thread(load_config, args.config)
@@ -241,6 +253,8 @@ async def _main(args: argparse.Namespace) -> int:
         return await _calibrate(args)
     if args.command == "capture":
         return await _capture(args)
+    if args.command == "watch":
+        return await _watch(args)
     if args.command == "mock":
         try:
             await serve_mock(args.source, args.scenario, args.bind, args.mock_port)

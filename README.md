@@ -177,7 +177,7 @@ The defaults are starting values. None has been tuned on a bench.
 
 ### Calibration
 
-`ec20-steer calibrate` makes a region from where someone stands: one person stands in a spot and talks, and the command writes a region around the positions the array reports. The walkthrough is in [docs/calibration.md](docs/calibration.md).
+`ec20-steer calibrate` makes a region from where someone stands: one person stands in a spot and talks, and the command writes a region around the positions the array reports. The walkthrough is in [docs/calibration.md](docs/calibration.md). `ec20-steer watch` is the live view that goes with it: it prints each position, the region it falls in, and each decision the bridge would make, and it contacts no camera.
 
 ### Capture and replay
 

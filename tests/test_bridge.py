@@ -11,7 +11,7 @@ from ec20_voice_steer.settings import Settings
 from ec20_voice_steer.sources import Health, SourceError, backoff_delays, reconnecting
 from ec20_voice_steer.sources.registry import SOURCES, make_source, register
 from ec20_voice_steer.sources.scenario import ScenarioSource
-from ec20_voice_steer.steer import DRY_RUN, Steerer, run_bridge
+from ec20_voice_steer.steer import DRY_RUN, Steerer, describe, run_bridge
 from ec20_voice_steer.visca import Reply, ReplyKind
 
 EXAMPLE = Path(__file__).parent.parent / "config.example.yaml"
@@ -262,3 +262,52 @@ def test_duplicate_region_names_are_refused(tmp_path: Path) -> None:
 def test_a_config_with_no_regions_is_refused(tmp_path: Path) -> None:
     with pytest.raises(ConfigError, match="regions"):
         load_config(write(tmp_path, "source: {type: scenario}\nregions: []\n"))
+
+
+# the live view
+
+
+def test_a_position_is_described_with_its_region() -> None:
+    cfg = load_config(EXAMPLE)
+    engine = DecisionEngine(cfg.engine, cfg.regions)
+    ev = PositionEvent("test", 0.0, 0.0, talker_id=2, x=0.0, y=0.8, z=1.6, level_db=52.0)
+    assert describe(ev, engine) == "talker 2  x   0.00  y   0.80  z  1.60  52 dB  in lectern (preset 1)"
+
+
+def test_a_position_outside_every_region_and_an_angle_are_described() -> None:
+    cfg = load_config(EXAMPLE)
+    engine = DecisionEngine(cfg.engine, cfg.regions)
+    assert describe(PositionEvent("test", 0.0, 0.0, x=0.0, y=2.2), engine).endswith("outside every region")
+    angle = describe(PositionEvent("test", 0.0, 0.0, azimuth_deg=270.0, elevation_deg=40.0), engine)
+    assert angle == "talker  azimuth 270.0  elevation  40.0  outside every region"
+
+
+def test_an_ignored_event_says_why_it_might_be() -> None:
+    cfg = load_config(EXAMPLE)
+    engine = DecisionEngine(cfg.engine, cfg.regions)
+    line = describe(PositionEvent("test", 0.0, 0.0, x=0.0, y=0.8, active=False), engine)
+    assert line.endswith("ignored: inactive, too quiet, or not speech")
+
+
+def test_showing_a_region_does_not_change_what_the_engine_decides() -> None:
+    cfg = load_config(EXAMPLE)
+    shown, plain = DecisionEngine(cfg.engine, cfg.regions), DecisionEngine(cfg.engine, cfg.regions)
+    out = []
+    for i in range(30):
+        ev = PositionEvent("test", i / 10, 0.0, x=0.0 if i < 15 else 2.5, y=0.8)
+        describe(ev, shown)
+        out.append((shown.feed(ev), plain.feed(ev)))
+    assert all(a == b for a, b in out)
+    assert shown.current == 2
+
+
+async def test_the_bridge_calls_on_event_for_every_event_before_deciding() -> None:
+    cfg = load_config(EXAMPLE)
+    clock, seen = Clock(), []
+    source = ScenarioSource(SCENARIOS["walk"](), clock=clock, sleep=clock.sleep, wall=clock)
+    steerer = Steerer(None, echo=lambda line: seen.append("decision"))
+    engine = DecisionEngine(cfg.engine, cfg.regions)
+    await run_bridge(source, engine, steerer, clock=clock, on_event=lambda ev: seen.append("event"))
+    assert seen.count("event") == 45
+    assert seen.count("decision") == 2
+    assert seen[:5] == ["event"] * 5
