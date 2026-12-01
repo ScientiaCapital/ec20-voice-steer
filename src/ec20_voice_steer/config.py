@@ -55,6 +55,8 @@ class SourceConfig(BaseModel):
     type: str
     scenario: str | None = None
     """Which scripted scenario to play. Only the `scenario` source reads this."""
+    capture: Path | None = None
+    """Which capture file to play. Only the `replay` source reads this."""
     rate_ms: int = Field(default=200, ge=100, le=99999)
     """How often the array should report positions, for arrays that let the reader choose."""
     frame: RoomFrame = Field(default_factory=RoomFrame)

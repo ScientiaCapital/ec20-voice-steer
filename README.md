@@ -149,8 +149,9 @@ The config file holds the source type, the thresholds, and the regions. It holds
 
 | Key | Default | What it does |
 |---|---|---|
-| `source.type` | none | `scenario`, `shure`, `nureva`, `yamaha`, or `sennheiser` |
+| `source.type` | none | `scenario`, `replay`, `shure`, `nureva`, `yamaha`, or `sennheiser` |
 | `source.scenario` | none | Which script the `scenario` source plays |
+| `source.capture` | none | Which capture file the `replay` source plays |
 | `source.rate_ms` | 200 | How often the array should report, for arrays that let the reader choose |
 | `source.frame` | at the origin | Where the array is in the room: `offset_x_m`, `offset_y_m`, `rotation_deg`, `flip_x`, `flip_y`, `height_m` |
 | `engine.home_preset` | 0 | The wide shot |
@@ -177,6 +178,18 @@ The defaults are starting values. None has been tuned on a bench.
 ### Calibration
 
 `ec20-steer calibrate` makes a region from where someone stands: one person stands in a spot and talks, and the command writes a region around the positions the array reports. The walkthrough is in [docs/calibration.md](docs/calibration.md).
+
+### Capture and replay
+
+`ec20-steer capture` records what an array reports to a file, and the `replay` source plays that file back with the same gaps between events. One recording from a real room can then be run again as often as needed, to tune the thresholds or to check a change, with no array and no camera.
+
+```bash
+uv run ec20-steer capture --config config.yaml --out captures/room.capture.jsonl
+```
+
+To play it back, set `source.type: replay` and `source.capture` to the file, then run the bridge with `--dry-run`. A capture from a Shure array is read again from the array's own text, through the `frame` in the config file at the time of the replay. So if the frame turns out to be wrong, correct it and replay. There is no need to record again.
+
+A capture holds positions and angles, and no audio. It can still say where people stood in a real room, so `captures/` and `*.capture.jsonl` are gitignored. Commit one as a test fixture only after checking it by hand.
 
 ### What a site needs to provide
 

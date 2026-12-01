@@ -16,6 +16,8 @@
 # Bench runs and notes can hold camera addresses, room names and people
 docs/run.log
 /config.yaml
+/captures/
+*.capture.jsonl
 *.local.yaml
 /bench/
 *.csv

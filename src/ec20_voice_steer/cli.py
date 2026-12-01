@@ -18,6 +18,7 @@ from pathlib import Path
 
 from ec20_voice_steer import __version__
 from ec20_voice_steer.calibrate import CalibrateError, collect, region_from, summarize, write_region
+from ec20_voice_steer.capture import CaptureError, capture
 from ec20_voice_steer.config import ConfigError, load_config
 from ec20_voice_steer.engine import DecisionEngine
 from ec20_voice_steer.listener import ListenError, serve
@@ -82,6 +83,10 @@ def build_parser() -> argparse.ArgumentParser:
     cal.add_argument("--preset", type=_preset, required=True, metavar="N", help="the EC20 preset for this region")
     cal.add_argument("--samples", type=int, default=25, help="how many position samples to record (default 25)")
     cal.add_argument("--wait", type=float, default=30.0, help="give up after this many seconds (default 30)")
+    cap = sub.add_parser("capture", help="record what the array reports to a file, to play back later")
+    cap.add_argument("--config", type=Path, required=True, help="bridge config file that names the source")
+    cap.add_argument("--out", type=Path, required=True, help="capture file to append to (keep it out of git)")
+    cap.add_argument("--seconds", type=float, help="stop after this long (default: until ctrl-c)")
     mock = sub.add_parser("mock", help="play an array: speak its protocol on a local port and run a scenario")
     mock.add_argument("--source", required=True, choices=sorted({**MOCKS, **UDP_MOCKS}), help="which array to play")
     mock.add_argument("--scenario", default="walk", choices=sorted(SCENARIOS), help="what the talkers do")
@@ -215,11 +220,27 @@ async def _calibrate(args: argparse.Namespace) -> int:
     return 0
 
 
+async def _capture(args: argparse.Namespace) -> int:
+    """Reads the array only and contacts no camera. The file holds positions, never audio."""
+    cfg = await asyncio.to_thread(load_config, args.config)
+    source = make_source(cfg.source, load_settings())
+    print(f"capturing to {args.out} (ctrl-c to stop)")
+    try:
+        count = await asyncio.wait_for(capture(source, args.out), args.seconds)
+    except TimeoutError:
+        print(f"stopped after {args.seconds:.0f} s")
+        return 0
+    print(f"the source ended after {count} events")
+    return 0
+
+
 async def _main(args: argparse.Namespace) -> int:
     if args.command == "listen":
         return await _listen(args)
     if args.command == "calibrate":
         return await _calibrate(args)
+    if args.command == "capture":
+        return await _capture(args)
     if args.command == "mock":
         try:
             await serve_mock(args.source, args.scenario, args.bind, args.mock_port)
@@ -266,7 +287,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         return asyncio.run(_main(args))
-    except (SettingsError, ConfigError, SourceError, TargetError, CalibrateError) as exc:
+    except (SettingsError, ConfigError, SourceError, TargetError, CalibrateError, CaptureError) as exc:
         print(exc, file=sys.stderr)
         return 2
     except KeyboardInterrupt:
