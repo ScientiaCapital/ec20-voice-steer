@@ -23,6 +23,7 @@ from ec20_voice_steer.visca import (
     HOME_MESSAGE,
     INQUIRY,
     MAX_PRESET,
+    PAN_TILT_INQUIRY,
     RESET_SEQUENCE,
     VERSION_INQUIRY,
     build_packet,
@@ -37,6 +38,8 @@ ACK_BODY = bytes([0x90, 0x41, 0xFF])
 COMPLETION_BODY = bytes([0x90, 0x51, 0xFF])
 INQUIRY_COMPLETION_BODY = bytes([0x90, 0x50, 0xFF])
 """In VISCA an inquiry completion carries data. This fake one sends an empty completion."""
+PAN_TILT_REPLY_BODY = bytes([0x90, 0x50, *([0x00] * 8), 0xFF])
+"""This fake camera always says it is at pan 0, tilt 0."""
 NOT_RECOGNIZED = "not recognized"
 SEQ_MASK = 0xFFFFFFFF
 HEX_LIMIT = 64
@@ -92,6 +95,10 @@ def describe(body: bytes) -> str:
         return f"home (camera address {body[0] & 0x0F})"
     if body[1:] == VERSION_INQUIRY[1:]:
         return f"version inquiry (camera address {body[0] & 0x0F})"
+    if body[1:] == PAN_TILT_INQUIRY[1:]:
+        return f"pan and tilt inquiry (camera address {body[0] & 0x0F})"
+    if len(body) == 15 and body[1:4] == b"\x01\x06\x02" and body[14] == 0xFF:
+        return f"pan and tilt to a position (camera address {body[0] & 0x0F})"
     if body == RESET_SEQUENCE:
         return "sequence reset"
     return NOT_RECOGNIZED
@@ -116,8 +123,8 @@ def decode(data: bytes) -> Decoded:
             return Decoded("visca-over-ip", payload_type, seq, body, meaning, tuple(notes))
     if _looks_like_visca(data):
         notes = (
-            "no VISCA over IP header: ec20-steer always sends one, and whether the EC20 accepts a packet "
-            "without it is a bench question. Not answered",
+            "no VISCA over IP header: ec20-steer sends one unless --raw is given, and whether the EC20 accepts "
+            "a packet without it is a bench question. Not answered",
         )
         return Decoded("raw visca", None, None, data, describe(data), notes)
     note = f"neither VISCA over IP nor raw VISCA (first bytes {data[:2].hex() or 'none'})"
@@ -172,6 +179,8 @@ def replies_for(d: Decoded) -> list[bytes]:
         return [build_packet(CONTROL_REPLY, b"\x01", d.seq)]
     if d.payload_type == CMD:
         return [build_packet(REPLY, ACK_BODY, d.seq), build_packet(REPLY, COMPLETION_BODY, d.seq)]
+    if d.payload_type == INQUIRY and d.meaning.startswith("pan and tilt inquiry"):
+        return [build_packet(REPLY, PAN_TILT_REPLY_BODY, d.seq)]
     if d.payload_type == INQUIRY:
         return [build_packet(REPLY, INQUIRY_COMPLETION_BODY, d.seq)]
     return []

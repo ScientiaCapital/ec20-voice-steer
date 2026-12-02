@@ -1,10 +1,12 @@
-"""Command line: `ec20-steer version | save N | recall N | home | route [--mic] | run | calibrate | mock | listen`.
+"""Command line: `ec20-steer version | save N | recall N | home | position | moveto | probe-tcp | route | run |
+calibrate | mock | listen`.
 
-Only `version`, `save`, `recall`, `home`, `route` and `run` send VISCA over IP, to one camera address. Use a
-bench EC20 only. `listen` plays the camera: it binds a local UDP port, decodes what a sender such as a ceiling
-array sends, and never contacts a camera. `mock` plays an array on a local TCP port and contacts nothing.
-`calibrate` reads an array and writes a region to the config file, and contacts no camera. With `--dry-run` no
-command contacts a camera: `run` prints its decisions and the others print what they would have done.
+`version`, `save`, `recall`, `home`, `position`, `moveto`, `probe-tcp`, `route` and `run` send to one camera
+address. Use a bench EC20 only. `listen` plays the camera: it binds a local UDP port, decodes what a sender such
+as a ceiling array sends, and never contacts a camera. `mock` plays an array on a local TCP port and contacts
+nothing. `calibrate` reads an array and writes a region to the config file, and contacts no camera. With
+`--dry-run` no command contacts a camera: `run` prints its decisions and the others print what they would have
+done.
 """
 
 import argparse
@@ -26,7 +28,7 @@ from ec20_voice_steer.settings import SettingsError, TargetError, check_target, 
 from ec20_voice_steer.sources import SourceError
 from ec20_voice_steer.sources.registry import make_source
 from ec20_voice_steer.steer import Steerer, run_bridge
-from ec20_voice_steer.visca import MAX_PRESET, PORT, ReplyKind, ViscaIP, parse_reply
+from ec20_voice_steer.visca import MAX_PRESET, PORT, Framing, ReplyKind, ViscaIP, parse_pan_tilt, probe_tcp
 
 
 def _preset(value: str) -> int:
@@ -46,6 +48,11 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="allow a public (non-private) camera address; multicast and broadcast are always refused",
     )
+    ap.add_argument(
+        "--raw",
+        action="store_true",
+        help="send each VISCA message with no VISCA over IP header (a bench question, see docs/test-plan.md T6)",
+    )
     ap.add_argument("--dry-run", action="store_true", help="contact no camera: print what would be sent instead")
     ap.add_argument("-V", "--package-version", action="version", version=f"ec20-voice-steer {__version__}")
     sub = ap.add_subparsers(dest="command", required=True)
@@ -54,6 +61,12 @@ def build_parser() -> argparse.ArgumentParser:
     for name, text in (("save", "save the current position as preset N"), ("recall", "move to preset N")):
         p = sub.add_parser(name, help=text)
         p.add_argument("preset", type=_preset, metavar="N")
+    sub.add_parser("position", help="ask the camera for its pan and tilt position")
+    moveto = sub.add_parser("moveto", help="move to an absolute pan and tilt position, in the camera's own steps")
+    moveto.add_argument("pan", type=int)
+    moveto.add_argument("tilt", type=int)
+    probe = sub.add_parser("probe-tcp", help="send the version inquiry over TCP and print what comes back")
+    probe.add_argument("--tcp-port", type=int, default=5678, help="TCP port to try (default 5678)")
     route = sub.add_parser("route", help="play the mic array: keys 1-9 are zones, 0 is wide, q quits")
     route.add_argument("--config", type=Path, help="zone file (default: the packaged zones.default.json)")
     route.add_argument("--log", type=Path, default=Path("docs/run.log"), help="append each recall here")
@@ -102,7 +115,8 @@ async def _listen(args: argparse.Namespace) -> int:
     return 0
 
 
-async def _one_shot(cam: ViscaIP, command: str, preset: int | None) -> int:
+async def _one_shot(cam: ViscaIP, args: argparse.Namespace) -> int:
+    command, preset = args.command, getattr(args, "preset", None)
     started = time.monotonic()
     if command == "recall" and preset is not None:
         reply = await cam.recall(preset)
@@ -110,12 +124,19 @@ async def _one_shot(cam: ViscaIP, command: str, preset: int | None) -> int:
         reply = await cam.save(preset)
     elif command == "home":
         reply = await cam.home()
+    elif command == "moveto":
+        reply = await cam.move_to(args.pan, args.tilt)
+    elif command == "position":
+        reply = await cam.inquiry_pan_tilt()
     else:
         reply = await cam.inquiry_version()
     print(f"{reply}  ({(time.monotonic() - started) * 1000:.0f} ms)")
-    extra = await cam.receive(seq=cam.seq)
-    if extra is not None:
-        print(parse_reply(extra))
+    position = parse_pan_tilt(reply.body) if command == "position" else None
+    if position is not None:
+        print(f"pan {position[0]} tilt {position[1]}")
+    extra = await cam.completion()
+    if extra.kind is not ReplyKind.TIMEOUT:
+        print(extra)
     return 1 if reply.kind is ReplyKind.TIMEOUT else 0
 
 
@@ -223,7 +244,12 @@ async def _main(args: argparse.Namespace) -> int:
         return 2
     if args.command == "run":
         await asyncio.to_thread(load_config, args.config)
-    cam = await ViscaIP.open(ip, args.port or settings.port, args.timeout or settings.timeout_s)
+    timeout_s = args.timeout or settings.timeout_s
+    if args.command == "probe-tcp":
+        print(f"tcp port {args.tcp_port}: {await probe_tcp(ip, args.tcp_port, timeout_s)}")
+        return 0
+    framing = Framing.RAW if args.raw else Framing.HEADER
+    cam = await ViscaIP.open(ip, args.port or settings.port, timeout_s, framing)
     try:
         if args.command == "run":
             return await _run(args, cam)
@@ -231,7 +257,7 @@ async def _main(args: argparse.Namespace) -> int:
             router = Router(cam, load_zone_config(args.config), log_path=args.log)
             await (_run_mic(router, args.threshold) if args.mic else _run_keys(router))
             return 0
-        return await _one_shot(cam, args.command, getattr(args, "preset", None))
+        return await _one_shot(cam, args)
     finally:
         cam.close()
 

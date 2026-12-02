@@ -5,7 +5,7 @@ from conftest import fake_camera
 
 from ec20_voice_steer import cli
 from ec20_voice_steer.scenarios import SCENARIOS, Step, Talker
-from ec20_voice_steer.visca import ViscaIP
+from ec20_voice_steer.visca import Framing, ViscaIP
 
 ACK = bytes.fromhex("0111000300000001") + bytes.fromhex("9041ff")
 
@@ -36,8 +36,9 @@ def test_recall_exit_code_follows_reply(
 ) -> None:
     holder: dict[str, object] = {}
 
-    async def fake_open(ip: str, port: int, timeout_s: float) -> ViscaIP:
+    async def fake_open(ip: str, port: int, timeout_s: float, framing: Framing = Framing.HEADER) -> ViscaIP:
         cam, wire = fake_camera(replies)
+        cam.framing = framing
         holder["wire"] = wire
         await cam.reset_sequence()
         return cam
@@ -48,12 +49,18 @@ def test_recall_exit_code_follows_reply(
     assert ("ACK" if code == 0 else "timeout") in capsys.readouterr().out
 
 
+opened_framing: list[Framing] = []
+
+
 def record_open(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     opened: list[str] = []
+    opened_framing.clear()
 
-    async def fake_open(ip: str, port: int, timeout_s: float) -> ViscaIP:
+    async def fake_open(ip: str, port: int, timeout_s: float, framing: Framing = Framing.HEADER) -> ViscaIP:
         opened.append(ip)
         cam, _ = fake_camera([None, ACK])
+        cam.framing = framing
+        opened_framing.append(framing)
         await cam.reset_sequence()
         return cam
 
@@ -185,3 +192,57 @@ def test_an_unknown_source_type_exits_2(capsys: pytest.CaptureFixture[str], blip
     blip.write_text(BLIP.replace("type: scenario", "type: theremin"))
     assert cli.main(["--dry-run", "run", "--config", str(blip)]) == 2
     assert "source.type must be one of" in capsys.readouterr().err
+
+
+# bench probes
+
+
+def test_raw_opens_the_camera_with_raw_framing(monkeypatch: pytest.MonkeyPatch) -> None:
+    record_open(monkeypatch)
+    cli.main(["--ip", "192.0.2.10", "--raw", "version"])
+    assert opened_framing == [Framing.RAW]
+    cli.main(["--ip", "192.0.2.10", "version"])
+    assert opened_framing == [Framing.RAW, Framing.HEADER]
+
+
+def test_position_prints_pan_and_tilt_from_the_reply(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    reply = bytes.fromhex("0111000b00000001") + bytes.fromhex("9050" + "00000102" + "0f0f0f0e" + "ff")
+
+    async def fake_open(ip: str, port: int, timeout_s: float, framing: Framing = Framing.HEADER) -> ViscaIP:
+        cam, _ = fake_camera([None, reply])
+        await cam.reset_sequence()
+        return cam
+
+    monkeypatch.setattr(ViscaIP, "open", staticmethod(fake_open))
+    assert cli.main(["--ip", "192.0.2.10", "position"]) == 0
+    assert "pan 18 tilt -2" in capsys.readouterr().out
+
+
+def test_moveto_takes_negative_positions(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    record_open(monkeypatch)
+    assert cli.main(["--ip", "192.0.2.10", "moveto", "--", "-100", "50"]) == 0
+    assert "ACK" in capsys.readouterr().out
+
+
+def test_probe_tcp_prints_the_result_and_opens_no_udp_camera(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    opened = record_open(monkeypatch)
+    seen: list[tuple[str, int]] = []
+
+    async def fake_probe(ip: str, port: int, timeout_s: float) -> str:
+        seen.append((ip, port))
+        return "connection refused or unreachable"
+
+    monkeypatch.setattr(cli, "probe_tcp", fake_probe)
+    assert cli.main(["--ip", "192.0.2.10", "probe-tcp"]) == 0
+    assert seen == [("192.0.2.10", 5678)]
+    assert opened == []
+    assert "tcp port 5678: connection refused or unreachable" in capsys.readouterr().out
+
+
+def test_probe_tcp_refuses_a_public_address(capsys: pytest.CaptureFixture[str]) -> None:
+    assert cli.main(["--ip", "192.0.3.10", "probe-tcp"]) == 2
+    assert "public address" in capsys.readouterr().err
