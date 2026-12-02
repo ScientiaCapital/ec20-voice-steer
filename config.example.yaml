@@ -13,6 +13,7 @@ source:
 # source:
 #   type: shure
 #   rate_ms: 200          # how often the array reports positions, 100 to 99999
+#   force_rate: false     # true: use rate_ms even if the array is already reporting at its own rate
 #   restore_rate: true    # put the array's own rate back when disconnecting
 #   frame:                # where the array is in the room, to turn its centimeters into room meters
 #     offset_x_m: 0.0     # the array's center on the floor plan

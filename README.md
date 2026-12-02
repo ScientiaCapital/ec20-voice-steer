@@ -153,6 +153,7 @@ The config file holds the source type, the thresholds, and the regions. It holds
 | `source.scenario` | none | Which script the `scenario` source plays |
 | `source.capture` | none | Which capture file the `replay` source plays |
 | `source.rate_ms` | 200 | How often the array should report, for arrays that let the reader choose |
+| `source.force_rate` | false | Use `source.rate_ms` even when the array is already reporting at a rate of its own |
 | `source.restore_rate` | true | Put the array's own report rate back when disconnecting, for arrays whose rate setting persists |
 | `source.frame` | at the origin | Where the array is in the room: `offset_x_m`, `offset_y_m`, `rotation_deg`, `flip_x`, `flip_y`, `height_m` |
 | `engine.home_preset` | 0 | The wide shot |
@@ -188,7 +189,7 @@ The defaults are starting values. None has been tuned on a bench.
 uv run ec20-steer capture --config config.yaml --out captures/room.capture.jsonl
 ```
 
-`run` and `watch` take `--capture FILE` as well, which records over the same connection that steers. Use that in a real room, and don't point two readers at one array at the same time.
+`run` and `watch` take `--capture FILE` as well, which records over the same connection that steers. Use that in a real room. A second reader on the same array from the same machine is refused. A capture file that already holds events isn't added to unless `--append` is given.
 
 To play it back, set `source.type: replay` and `source.capture` to the file, then run the bridge with `--dry-run`. A capture from a Shure array is read again from the array's own text, through the `frame` in the config file at the time of the replay. So if the frame turns out to be wrong, correct it and replay. There is no need to record again.
 

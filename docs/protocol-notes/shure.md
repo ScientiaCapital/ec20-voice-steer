@@ -52,12 +52,27 @@ they were not checked for this note.
 
 ## What the adapter changes on the array
 
-It sets the talker position rate, and that setting persists across power cycles. So it first asks the array for
-its current rate with `< GET TALKER_POSITION_RATE >`, and when the connection ends it writes that rate back. Set
-`source.restore_rate: false` in the config file to leave the new rate in place. It sends no other command.
+As little as it can. The talker position rate is one setting for the whole array, it persists across power
+cycles, and a site's control system may already depend on it.
+
+- It first asks for the current rate with `< GET TALKER_POSITION_RATE >`.
+- If the array is already reporting, the adapter keeps that rate and changes nothing. Set `source.force_rate: true`
+  in the config file to use `source.rate_ms` anyway.
+- If reporting is off, it sets `source.rate_ms`, and writes the old setting back when the connection ends. Set
+  `source.restore_rate: false` to leave the new rate in place.
+- When it stops it prints one line: the rate it found, the rate it used, and whether it wrote the old one back.
+- It sends no other command.
 
 If the connection drops without warning, such as a pulled cable, there is nothing to write the old rate back
-over. The array then keeps the new rate until the bridge next connects and disconnects cleanly.
+over. The adapter remembers that it still owes the array its old rate and writes it back the next time a
+connection ends cleanly.
+
+## One reader at a time
+
+Only one `ec20-steer` on a machine reads a given array. A second `run`, `watch`, `capture`, or `calibrate` stops
+with a message that says another one is already reading it. To record while steering, give `run` or `watch` the
+`--capture` option. The check can't see a reader on another machine, and whether the array accepts a second
+connection at all is still unverified.
 
 ## What a Shure MXA925 site needs to provide
 

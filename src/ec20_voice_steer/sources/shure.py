@@ -8,15 +8,18 @@ document or against an array: see ``docs/protocol-notes/shure.md``.
 """
 
 import asyncio
+import tempfile
 import time
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Protocol
 
 from ec20_voice_steer.config import RoomFrame, SourceConfig
 from ec20_voice_steer.events import PositionEvent, Units
+from ec20_voice_steer.listener import say
 from ec20_voice_steer.settings import SOURCE, Settings, check_target
-from ec20_voice_steer.sources import Health, SourceError, reconnecting
+from ec20_voice_steer.sources import Health, ReaderLock, SourceError, reconnecting
 
 PORT = 2202
 FIELDS = 6
@@ -102,10 +105,18 @@ class ShureSource:
         wall: Callable[[], float] = time.time,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         restore_rate: bool = True,
+        force_rate: bool = False,
+        lock: ReaderLock | None = None,
+        echo: Callable[[str], None] = say,
     ) -> None:
         self.host, self.port, self.rate_ms, self.restore_rate = host, port, rate_ms, restore_rate
+        self.force_rate, self.lock, self.echo = force_rate, lock, echo
         self.found_rate_ms: int | None = None
-        """The rate the array had before this source first changed it. Written back when a connection ends."""
+        """The rate the array had when this source first connected."""
+        self.rate_in_use_ms: int | None = None
+        """The rate the array is reporting at: its own if it was already reporting, otherwise ours."""
+        self._changed = False
+        """True while the array carries a rate this source set and hasn't yet written back."""
         self.frame = frame or RoomFrame()
         self.opener, self.clock, self.wall, self.sleep = opener, clock, wall, sleep
         self.health = Health.IDLE
@@ -129,20 +140,29 @@ class ShureSource:
         x, y, z = self.frame.to_room(p.x_cm / 100, p.y_cm / 100, p.z_cm / 100)
         return PositionEvent(self.name, now, wall, talker_id=p.lobe, x=x, y=y, z=z, units=Units.CM, raw=raw)
 
-    async def _session(self) -> AsyncIterator[PositionEvent]:
-        """One connection. It asks for the array's current rate, sets ours, and reads reports. On the way out
-        it writes the array's own rate back, so the array is left as it was found."""
-        reader, writer = await self.opener(self.host, self.port)
-        self._set_health(Health.CONNECTED)
-        pending = [GET_RATE.encode("ascii"), rate_command(self.rate_ms).encode("ascii")]
-        asked_for_ours = False
+    async def _session(self) -> AsyncGenerator[PositionEvent]:
+        """One connection. It asks for the array's current rate. If the array is already reporting, that rate
+        is kept and nothing is changed. If reporting is off, or `force_rate` is set, ours is set. On the way
+        out, a rate this source changed is written back, so the array is left as it was found."""
+        if self.lock is not None:
+            await asyncio.to_thread(self.lock.acquire)
         try:
-            writer.write(pending[0])
+            reader, writer = await self.opener(self.host, self.port)
+        except BaseException:
+            if self.lock is not None:
+                self.lock.release()
+            raise
+        self._set_health(Health.CONNECTED)
+        get, ours = GET_RATE.encode("ascii"), rate_command(self.rate_ms).encode("ascii")
+        waiting_for, wrote_back, lost = "get", False, False
+        try:
+            writer.write(get)
             await writer.drain()
             buffer, retried = "", False
             while True:
                 data = await reader.read(4096)
                 if not data:
+                    lost = True
                     raise EOFError
                 frames, buffer = split_frames(buffer + data.decode("ascii", errors="replace"))
                 buffer = buffer[-MAX_BUFFER:]
@@ -150,27 +170,32 @@ class ShureSource:
                 for frame in frames:
                     parts = words(frame)
                     if parts[:2] == ["REP", "ERR"]:
-                        if retried:
+                        if retried or waiting_for == "nothing":
                             raise SourceError("the array answered the talker position rate command with an error")
                         retried = True
-                        writer.write(pending[0])
+                        writer.write(get if waiting_for == "get" else ours)
                         await writer.drain()
-                    elif parts[:2] == ["REP", "TALKER_POSITION_RATE"] and len(parts) == 3 and pending:
+                    elif parts[:2] == ["REP", "TALKER_POSITION_RATE"] and len(parts) == 3 and waiting_for != "nothing":
                         if not parts[2].isdigit():
                             raise SourceError("the array reported a talker position rate that is not a number")
-                        if len(pending) == 2:
+                        reported = int(parts[2])
+                        if waiting_for == "get":
                             if self.found_rate_ms is None:
-                                self.found_rate_ms = int(parts[2])
-                            pending.pop(0)
-                            asked_for_ours = True
-                            writer.write(pending[0])
-                            await writer.drain()
+                                self.found_rate_ms = reported
+                            if reported != 0 and not self.force_rate:
+                                self.rate_in_use_ms, waiting_for = reported, "nothing"
+                            else:
+                                # Counted as changed from the moment it is sent, not when it is confirmed,
+                                # so stopping in between still writes the old rate back.
+                                waiting_for, self._changed = "set", True
+                                writer.write(ours)
+                                await writer.drain()
                         else:
-                            if int(parts[2]) != self.rate_ms:
+                            if reported != self.rate_ms:
                                 raise SourceError(
                                     "the array reported a talker position rate other than the one asked for"
                                 )
-                            pending.pop(0)
+                            self.rate_in_use_ms, waiting_for = reported, "nothing"
                     else:
                         try:
                             positions = parse_talker_positions(frame) or []
@@ -179,18 +204,37 @@ class ShureSource:
                             continue
                         for p in positions:
                             yield self._event(p, frame, now, wall)
+        except OSError:
+            lost = True
+            raise
         finally:
-            if self.restore_rate and asked_for_ours and self.found_rate_ms not in (None, self.rate_ms):
+            # A lost connection can't carry the old rate back. The change stays owed, and the next
+            # connection that ends cleanly pays it.
+            if not lost and self.restore_rate and self._changed and self.found_rate_ms not in (None, self.rate_ms):
                 # Written without waiting: this also runs while the task is being cancelled. Closing the
                 # connection sends what is buffered first.
                 writer.write(rate_command(self.found_rate_ms).encode("ascii"))
+                self._changed, wrote_back = False, True
             writer.close()
+            if self.lock is not None:
+                self.lock.release()
+            if self.found_rate_ms is not None:
+                used = f"used {self.rate_in_use_ms} ms" if self.rate_in_use_ms is not None else "set no rate"
+                after = "wrote the old rate back" if wrote_back else "left the array's rate as it is"
+                self.echo(f"shure: the array's report rate was {self.found_rate_ms} ms; {used}; {after}")
 
 
 def build(cfg: SourceConfig, settings: Settings) -> ShureSource:
     if not settings.source_host:
         raise SourceError("no array address: set EC20_STEER_SOURCE_HOST in .env")
     check_target(settings.source_host, what=SOURCE, sends="the array is")
+    port = settings.source_port or PORT
     return ShureSource(
-        settings.source_host, settings.source_port or PORT, cfg.rate_ms, cfg.frame, restore_rate=cfg.restore_rate
+        settings.source_host,
+        port,
+        cfg.rate_ms,
+        cfg.frame,
+        restore_rate=cfg.restore_rate,
+        force_rate=cfg.force_rate,
+        lock=ReaderLock(f"shure:{settings.source_host}:{port}", Path(tempfile.gettempdir())),
     )
