@@ -82,6 +82,7 @@ uv run ec20-steer --help
 | `src/ec20_voice_steer/sources/` | Position sources, the reconnect loop, and the registry that picks one by `source.type` |
 | `src/ec20_voice_steer/sources/shure.py` | Talker positions from a Shure MXA array over its command strings |
 | `src/ec20_voice_steer/sources/nureva.py` | Decodes a Nureva sound location stream. Can't sign in yet |
+| `src/ec20_voice_steer/sources/yamaha.py` | Keeps a Yamaha RM-CG beam direction meter running and prints its lines. No parser yet |
 | `src/ec20_voice_steer/calibrate.py` | Records samples from a source and writes a region for them to the config file |
 | `src/ec20_voice_steer/mocks/` | Mock arrays behind `ec20-steer mock`: each speaks one array's protocol and plays a scenario |
 | `docs/calibration.md` | How to make a region by standing in a spot and talking |

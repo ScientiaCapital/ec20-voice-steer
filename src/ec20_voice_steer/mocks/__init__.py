@@ -8,13 +8,15 @@ from collections.abc import Awaitable, Callable
 
 from ec20_voice_steer.listener import ListenError, say
 from ec20_voice_steer.mocks.shure import ShureMock
+from ec20_voice_steer.mocks.yamaha import YamahaMock
 from ec20_voice_steer.scenarios import SCENARIOS, Step
-from ec20_voice_steer.sources import shure
+from ec20_voice_steer.sources import shure, yamaha
 
 Handler = Callable[[asyncio.StreamReader, asyncio.StreamWriter], Awaitable[None]]
 
 MOCKS: dict[str, tuple[int, Callable[[list[Step]], Handler]]] = {
     "shure": (shure.PORT, lambda steps: ShureMock(steps).handle),
+    "yamaha": (yamaha.PORT, lambda steps: YamahaMock(steps).handle),
 }
 """For each array: its documented port, and how to build a handler for one connection."""
 
