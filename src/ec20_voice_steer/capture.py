@@ -121,8 +121,8 @@ async def capture(
                 echo(f"{count} events captured")
     finally:
         if started is not None:
-            # One short line, written directly: this also runs while the task is being cancelled, when it
-            # can't wait on a thread.
+            # One short line, written directly. This also runs while the task is being cancelled, and a direct
+            # write can't be interrupted part way.
             append_line(out, end_line(clock() - started))
         aclose = getattr(stream, "aclose", None)
         if aclose is not None:

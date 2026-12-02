@@ -154,20 +154,22 @@ Set up two zones at the front, a lectern and a board, and none over the seats. S
 | 5 | Zone tracking on, someone in the lectern zone, then `uv run ec20-steer recall N` on the seats preset | Unknown. Does the camera go to the seats preset and stay, go and come back, or ignore the recall? | | Note each reply |
 | 6 | The same as step 5, with nobody in any zone | Unknown. Does the camera stay on the seats preset or return to the Tracking Start Area? | | |
 | 7 | After step 5, the person in the lectern zone moves to the board zone | Unknown. Does Zone tracking take the shot back? | | This is the handover the combined setup needs |
-| 8 | Tracking off in the web interface, `recall N`, then tracking on again | The recall holds while tracking is off. Note what the camera does when tracking comes back on | | Tracking can also be stopped and started with the remote's F4 and F3 keys |
+| 8 | Tracking off in the web interface, `recall N`, then tracking on again | Unknown. Does the recall hold while tracking is off, and what does the camera do when tracking comes back on? | | The remote's F3 key starts tracking and F4 exits it (kb: ec20/ec20-auto-tracking-in-the-web-interface) |
 
 ### Pulling a lost camera back
 
-This is the failure a lecture room reports: Presenter tracking is on, and the camera has locked onto someone in the seats while the presenter is still talking at the front. Set the tracking start position to a saved preset at the front, and save a preset for each place the presenter talks from.
+This is a failure reported from lecture rooms, not something the Epiphan pages describe: Presenter tracking is on, and the camera ends up following someone in the seats while the presenter is still talking at the front. These rows first try to reproduce it, then test whether a recall corrects it. In Presenter mode the tracking start position can be the current location or any saved preset (kb: ec20/ec20-auto-tracking-in-the-web-interface). Set it to a saved preset at the front, and save a preset for each place the presenter talks from.
 
 | Step | What to do | Expected | Result | Notes |
 |---|---|---|---|---|
-| 9 | Presenter tracking on. Get the camera to follow a second person into the seats while the first person keeps talking at the lectern | The camera is on the wrong person | | Note how it came to lock on them |
+| 9 | Presenter tracking on. Try to get the camera to follow a second person into the seats while the first person keeps talking at the lectern | Unknown. Note whether the camera can be made to follow the wrong person, and how | | If it can't be reproduced, say so and stop here |
 | 10 | Now `uv run ec20-steer recall N` on the lectern preset | Unknown. Does the camera go to the lectern preset? | | Note each reply |
 | 11 | Keep watching after step 10 | Unknown. Does tracking pick up the person at the lectern, go back to the person in the seats, or stop? | | This decides whether a recall is enough to correct tracking |
 | 12 | Repeat steps 9 to 11 with tracking turned off just before the recall and on again just after it | Note whether tracking starts on the person in the recalled shot | | Done by hand in the web interface or with the remote |
 | 13 | `uv run ec20-steer position` while the camera is on the wrong person, and again on the lectern preset | Unknown. If both replies carry a position, the bridge could tell that the camera has drifted | | Depends on T6 step 8 |
 
+
+### Which setup fits
 
 Fill this in from the rows above and from T6 steps 14 to 16.
 
