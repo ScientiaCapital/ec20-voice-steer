@@ -1,4 +1,5 @@
 import asyncio
+from pathlib import Path
 
 import pytest
 from conftest import PipeWriter, memory_pipe
@@ -10,7 +11,7 @@ from ec20_voice_steer.events import PositionEvent, Units
 from ec20_voice_steer.mocks.shure import EXAMPLE_FRAME, ShureMock, sample_frame
 from ec20_voice_steer.scenarios import SCENARIOS, Step, Talker
 from ec20_voice_steer.settings import Settings, TargetError
-from ec20_voice_steer.sources import Health, SourceError
+from ec20_voice_steer.sources import Health, ReaderLock, SourceError
 from ec20_voice_steer.sources.registry import make_source
 from ec20_voice_steer.sources.shure import (
     PORT,
@@ -22,6 +23,7 @@ from ec20_voice_steer.sources.shure import (
     split_frames,
 )
 
+GET = "< GET TALKER_POSITION_RATE >"
 SHURE_EXAMPLE = "< SAMPLE TALKER_POSITIONS 1 2 -1524 321 914 0 2 3 123 -321 914 0 >"
 """The two talker example printed in Shure's MXA920 command strings, version 0.5."""
 
@@ -123,6 +125,7 @@ class Bench:
         self.used: list[ShureMock] = []
         self.client_writers: list[PipeWriter] = []
         self.tasks: list[asyncio.Task[None]] = []
+        self.said: list[str] = []
         self.source = ShureSource(
             "192.0.2.20",
             rate_ms=rate_ms,
@@ -131,6 +134,7 @@ class Bench:
             clock=self.clock,
             wall=self.clock,
             sleep=self.clock.sleep,
+            echo=self.said.append,
         )
 
     async def open(self, host: str, port: int) -> tuple[asyncio.StreamReader, PipeWriter]:
@@ -164,8 +168,8 @@ async def test_the_source_sets_the_rate_and_reads_positions_in_room_meters() -> 
     bench = Bench(rate_ms=250)
     bench.mocks.append(bench.mock("walk"))
     events = await bench.take(3)
-    assert bench.used[0].received == ["< SET TALKER_POSITION_RATE 250 >"]
-    assert bench.used[0].rate_ms == 250
+    assert bench.used[0].received[:2] == ["< GET TALKER_POSITION_RATE >", "< SET TALKER_POSITION_RATE 250 >"]
+    assert bench.source.found_rate_ms == 0
     first = events[0]
     assert (first.source, first.talker_id, first.units) == ("shure", 1, Units.CM)
     assert (first.x, first.y, first.z) == pytest.approx((0.0, 0.8, 1.6))
@@ -212,7 +216,7 @@ async def test_an_error_to_the_first_command_is_answered_by_sending_it_again() -
     bench = Bench()
     bench.mocks.append(bench.mock("walk", answer_first_command_with_error=True))
     assert len(await bench.take(1)) == 1
-    assert bench.used[0].received == ["< SET TALKER_POSITION_RATE 200 >"] * 2
+    assert bench.used[0].received[:3] == [GET] * 2 + ["< SET TALKER_POSITION_RATE 200 >"]
 
 
 async def test_a_second_error_stops_the_source() -> None:
@@ -234,7 +238,7 @@ async def test_a_different_rate_in_the_reply_stops_the_source() -> None:
     (client_reader, client_writer), (_, server_writer) = memory_pipe()
 
     async def opener(host: str, port: int) -> tuple[asyncio.StreamReader, PipeWriter]:
-        server_writer.write(b"< REP TALKER_POSITION_RATE 01000 >")
+        server_writer.write(b"< REP TALKER_POSITION_RATE 00000 >< REP TALKER_POSITION_RATE 01000 >")
         return client_reader, client_writer
 
     bench.source.opener = opener
@@ -267,7 +271,7 @@ async def test_a_dropped_connection_is_reopened_and_the_rate_is_set_again() -> N
     got.append(await anext(stream))
     await stream.aclose()  # type: ignore[attr-defined]
     assert len(bench.used) == 2
-    assert bench.used[1].received == ["< SET TALKER_POSITION_RATE 200 >"]
+    assert bench.used[1].received[:2] == [GET, "< SET TALKER_POSITION_RATE 200 >"]
     assert 0.5 in bench.clock.slept
     assert bench.client_writers[0].closed
 
@@ -315,3 +319,157 @@ def test_a_public_array_address_is_refused_without_echoing_it() -> None:
 def test_a_rate_outside_the_documented_range_is_refused(rate: int) -> None:
     with pytest.raises(ValueError):
         SourceConfig(type="shure", rate_ms=rate)
+
+
+# leaving the array as it was found
+
+
+async def test_an_array_that_is_already_reporting_keeps_its_rate_and_is_sent_no_set() -> None:
+    bench = Bench(rate_ms=250)
+    mock = bench.mock("walk")
+    mock.rate_ms = 1000
+    bench.mocks.append(mock)
+    events = await bench.take(2)
+    await asyncio.sleep(0)
+    assert len(events) == 2
+    assert mock.received == [GET]
+    assert mock.rate_ms == 1000
+    assert (bench.source.found_rate_ms, bench.source.rate_in_use_ms) == (1000, 1000)
+    assert bench.said == ["shure: the array's report rate was 1000 ms; used 1000 ms; left the array's rate as it is"]
+
+
+async def test_reporting_that_was_off_is_turned_on_and_turned_off_again() -> None:
+    bench = Bench(rate_ms=250)
+    mock = bench.mock("walk")
+    bench.mocks.append(mock)
+    stream = bench.source.events()
+    await anext(stream)
+    assert mock.rate_ms == 250
+    await stream.aclose()  # type: ignore[attr-defined]
+    for _ in range(5):
+        await asyncio.sleep(0)
+    assert mock.received == [GET, "< SET TALKER_POSITION_RATE 250 >", "< SET TALKER_POSITION_RATE 0 >"]
+    assert mock.rate_ms == 0
+    assert bench.said == ["shure: the array's report rate was 0 ms; used 250 ms; wrote the old rate back"]
+    assert bench.client_writers[0].closed
+
+
+async def test_force_rate_overrides_the_arrays_rate_and_writes_it_back_afterward() -> None:
+    bench = Bench(rate_ms=250)
+    bench.source.force_rate = True
+    mock = bench.mock("walk")
+    mock.rate_ms = 1000
+    bench.mocks.append(mock)
+    stream = bench.source.events()
+    await anext(stream)
+    assert mock.rate_ms == 250
+    await stream.aclose()  # type: ignore[attr-defined]
+    for _ in range(5):
+        await asyncio.sleep(0)
+    assert mock.received[-1] == "< SET TALKER_POSITION_RATE 1000 >"
+    assert mock.rate_ms == 1000
+
+
+async def test_restoring_can_be_turned_off() -> None:
+    bench = Bench(rate_ms=250)
+    bench.source.restore_rate = False
+    mock = bench.mock("walk")
+    bench.mocks.append(mock)
+    await bench.take(1)
+    await asyncio.sleep(0)
+    assert mock.received == [GET, "< SET TALKER_POSITION_RATE 250 >"]
+    assert bench.said[-1].endswith("left the array's rate as it is")
+
+
+async def test_a_rate_set_before_a_dropped_connection_is_still_written_back_at_the_end() -> None:
+    """The first connection turns reporting on and then drops. The second finds our own rate on the array and
+    keeps it. When the source stops, reporting is turned off again, as it was at the very start."""
+    bench = Bench(rate_ms=250)
+    first = ShureMock([Step(0.0, (Talker(1, 0.0, 0.8, 1.6),))], sleep=bench.clock.sleep)
+    second = bench.mock("walk")
+    second.rate_ms = 250
+    bench.mocks += [first, second]
+    stream = bench.source.events()
+    await anext(stream)
+    bench.tasks[0].cancel()
+    await asyncio.sleep(0)
+    bench.client_writers[0].sent.clear()
+    await anext(stream)
+    assert second.received == [GET]
+    await stream.aclose()  # type: ignore[attr-defined]
+    for _ in range(5):
+        await asyncio.sleep(0)
+    assert bench.source.found_rate_ms == 0
+    assert second.received[-1] == "< SET TALKER_POSITION_RATE 0 >"
+
+
+# one reader at a time
+
+
+def lock(tmp_path: Path, pid: int, running: set[int]) -> ReaderLock:
+    return ReaderLock("shure:192.0.2.20:2202", tmp_path, pid=pid, alive=lambda p: p in running)
+
+
+def test_a_second_reader_is_refused_while_the_first_is_running(tmp_path: Path) -> None:
+    running = {100, 200}
+    lock(tmp_path, 100, running).acquire()
+    with pytest.raises(SourceError, match="already reading this array"):
+        lock(tmp_path, 200, running).acquire()
+
+
+def test_a_lock_left_by_a_reader_that_is_gone_is_taken_over(tmp_path: Path) -> None:
+    running = {200}
+    lock(tmp_path, 100, running).acquire()
+    second = lock(tmp_path, 200, running)
+    second.acquire()
+    assert second.path.read_text() == "200"
+
+
+def test_a_reader_releases_only_its_own_lock_and_the_file_name_shows_no_address(tmp_path: Path) -> None:
+    running = {100, 200}
+    first, second = lock(tmp_path, 100, running), lock(tmp_path, 200, running)
+    first.acquire()
+    second.release()
+    assert first.path.exists()
+    first.release()
+    assert not first.path.exists()
+    assert "192" not in first.path.name
+    first.acquire()
+    first.acquire()
+
+
+def test_different_arrays_have_different_locks(tmp_path: Path) -> None:
+    other = ReaderLock("shure:192.0.2.21:2202", tmp_path, pid=200, alive=lambda p: True)
+    lock(tmp_path, 100, {100, 200}).acquire()
+    other.acquire()
+
+
+async def test_the_source_holds_the_lock_while_connected_and_gives_it_back(tmp_path: Path) -> None:
+    bench = Bench()
+    bench.source.lock = lock(tmp_path, 100, {100, 200})
+    bench.mocks.append(bench.mock("walk"))
+    stream = bench.source.events()
+    await anext(stream)
+    assert bench.source.lock.path.exists()
+    with pytest.raises(SourceError, match="already reading"):
+        lock(tmp_path, 200, {100, 200}).acquire()
+    await stream.aclose()  # type: ignore[attr-defined]
+    assert not bench.source.lock.path.exists()
+
+
+async def test_a_refused_lock_stops_the_source_before_it_connects(tmp_path: Path) -> None:
+    lock(tmp_path, 100, {100, 200}).acquire()
+    bench = Bench()
+    bench.source.lock = lock(tmp_path, 200, {100, 200})
+    bench.mocks.append(bench.mock("walk"))
+    with pytest.raises(SourceError, match="already reading"):
+        await bench.take(1)
+    assert bench.used == []
+
+
+def test_the_built_source_carries_a_lock_and_the_force_setting() -> None:
+    cfg = SourceConfig(type="shure", force_rate=True)
+    source = make_source(cfg, Settings(source_host="192.0.2.20"))
+    assert isinstance(source, ShureSource)
+    assert source.force_rate and source.lock is not None
+    assert "192" not in source.lock.path.name

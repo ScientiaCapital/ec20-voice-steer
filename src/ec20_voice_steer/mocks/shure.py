@@ -51,8 +51,10 @@ class ShureMock:
                 await writer.drain()
 
     async def handle(self, reader: asyncio.StreamReader, writer: Writer) -> None:
-        """Serve one connection. The scenario starts when the client sets a rate, and plays once."""
-        buffer, player = "", None
+        """Serve one connection. The scenario plays once. It starts at once if reporting is already on, and
+        otherwise when the client turns it on."""
+        buffer = ""
+        player = asyncio.create_task(self._play(writer)) if self.rate_ms else None
         try:
             while data := await reader.read(4096):
                 frames, buffer = split_frames(buffer + data.decode("ascii", errors="replace"))

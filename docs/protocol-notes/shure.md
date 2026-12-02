@@ -13,7 +13,7 @@ browser, and the copy on hand was the MXA920 one. Nothing here has run against a
   doesn't negotiate.
 - The first command from some clients may return an error, and sending it again works. The adapter sends the
   rate command a second time after one `< REP ERR >` and stops after a second one.
-- `< SET TALKER_POSITION_RATE rate >` turns reporting on. The rate is 0 (off, the default) or 100 to 99999 ms. The
+- `< GET TALKER_POSITION_RATE >` asks for the current rate, and `< SET TALKER_POSITION_RATE rate >` changes it. The rate is 0 (off, the default) or 100 to 99999 ms. The
   reply is `< REP TALKER_POSITION_RATE nnnnn >`, always five digits. For an invalid rate the array reports its
   current setting. The setting persists across power cycles.
 - `< SAMPLE TALKER_POSITIONS ... >` carries one or more sets of six values: lobe (1 to 8), coverage area (1 to 8
@@ -52,8 +52,27 @@ they were not checked for this note.
 
 ## What the adapter changes on the array
 
-It sets the talker position rate, and that setting persists across power cycles. It doesn't restore the previous
-rate when it disconnects. It sends no other command.
+As little as it can. The talker position rate is one setting for the whole array, it persists across power
+cycles, and a site's control system may already depend on it.
+
+- It first asks for the current rate with `< GET TALKER_POSITION_RATE >`.
+- If the array is already reporting, the adapter keeps that rate and changes nothing. Set `source.force_rate: true`
+  in the config file to use `source.rate_ms` anyway.
+- If reporting is off, it sets `source.rate_ms`, and writes the old setting back when the connection ends. Set
+  `source.restore_rate: false` to leave the new rate in place.
+- When it stops it prints one line: the rate it found, the rate it used, and whether it wrote the old one back.
+- It sends no other command.
+
+If the connection drops without warning, such as a pulled cable, there is nothing to write the old rate back
+over. The adapter remembers that it still owes the array its old rate and writes it back the next time a
+connection ends cleanly.
+
+## One reader at a time
+
+Only one `ec20-steer` on a machine reads a given array. A second `run`, `watch`, `capture`, or `calibrate` stops
+with a message that says another one is already reading it. To record while steering, give `run` or `watch` the
+`--capture` option. The check can't see a reader on another machine, and whether the array accepts a second
+connection at all is still unverified.
 
 ## What a Shure MXA925 site needs to provide
 
