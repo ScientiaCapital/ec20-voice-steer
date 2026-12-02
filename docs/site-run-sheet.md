@@ -31,15 +31,16 @@ Bring a laptop with this repository set up, and a copy of the bench results.
 ## In the room
 
 1. Write down what is there before changing anything: the camera's saved presets and its tracking settings.
-   `ec20-steer` writes the array's report rate back when it disconnects, but note the rate it found anyway.
+   If the array is already reporting talker positions, `ec20-steer` leaves its rate alone. If not, it turns
+   reporting on and off again when it stops. It prints which of the two it did. Write that line down.
 2. Put the two addresses in `.env`. Check the camera with `uv run ec20-steer version`.
 3. Save the camera presets: one per spot, and one wide shot. Use preset numbers the site agrees to give up.
 4. Copy `config.example.yaml` to `config.yaml`. Set `source.type: shure` and a first guess at `source.frame` from
    the floor plan.
 5. Record the whole session. Add `--capture captures/visit.capture.jsonl` to every `watch` and `run` command
-   below, so the one connection that reads the array also records it. Don't run two readers on the array at
-   the same time: whether it accepts a second connection is unverified, and the first reader to disconnect
-   writes the old report rate back, which can stop the reports for the other.
+   below, so the one connection that reads the array also records it. A second reader from the same laptop is
+   refused. Don't start one from another machine either: whether the array accepts a second connection is
+   unverified. Use a new capture file for each run, or pass `--append`.
 6. Run `uv run ec20-steer watch --config config.yaml --capture captures/visit.capture.jsonl`. Have one person
    stand at the lectern and talk. If the position moves the wrong way when they step left or forward, fix
    `rotation_deg`, `flip_x`, or `flip_y` in the frame and try again.
@@ -62,7 +63,8 @@ Bring a laptop with this repository set up, and a copy of the bench results.
 
 ## Before leaving
 
-- Stop the bridge cleanly with ctrl-c, so the array's report rate is written back.
+- Stop the bridge cleanly with ctrl-c, and check its last line says the array's rate was left alone or written
+  back.
 - Put the camera's tracking settings back, unless the site wants the new setup left in place.
 - Copy `config.yaml` and the capture file off the laptop's working folder. Both stay out of git.
 - Write down what worked, what didn't, the two firmware versions, and every question that came up.
