@@ -59,20 +59,29 @@ Start here, in order:
    from Epiphan Edge.
 5. T5 needs a Dante source and a Pearl Nano. T4 needs a real ceiling array. Both wait on hardware.
 
-## Where to pick up (December 1, 2026)
-State: a stack of draft PRs adds the position bridge. `ec20-steer run` reads talker positions from an array, a
-decision engine picks a preset, and the camera is steered or, with `--dry-run`, the decision is only printed.
+## Where to pick up (next sprint, written December 1, 2026)
+State: the position bridge is on main (PRs #15 to #22). Four follow-up PRs are open as drafts and stacked: capture,
+replay and the live view; the Shure guards; per-region dwell and priority; and T7 with the site run sheet.
 Everything is tested without a network, against mock arrays. Nothing has run against a real EC20 or a real array.
 
+What a lecture room asked for is a correction, not a replacement: when the camera's own tracking ends up on the
+wrong person, something has to put it back on the presenter without a human. The bridge today recalls a preset
+when the talker changes region. It doesn't yet notice a camera that has drifted while the talker stays put.
+
 Start here, in order:
-1. Review and merge the stack from the bottom: engine, Shure, calibrate, VISCA probes, Nureva, Yamaha, Sennheiser,
-   docs. Each PR says what is proven and what isn't.
-2. T6 in `docs/test-plan.md` on the bench EC20, starting with steps 1, 2 and 5. Results go in the test plan and in
-   `docs/ec20-visca-findings.md`.
-3. Shure: read the MXA925 command strings document and check `docs/protocol-notes/shure.md` against it.
-4. Nureva: the adapter can't sign in. It needs the login section of Nureva's local API reference.
-5. Yamaha: the adapter has no parser. It needs real NOTIFY lines captured from an RM-CG.
-6. Sennheiser: needs an array to answer the questions in its protocol note.
+1. Review and merge the four follow-up PRs from the bottom. Retarget each to main as the one below it merges.
+2. Bench, on the EC20 named in the session: T6 steps 1, 2 and 5, then T7 steps 9 to 13. Results go in
+   `docs/test-plan.md` and `docs/ec20-visca-findings.md`. T7 steps 10 and 11 decide whether a recall is enough to
+   correct tracking, and step 13 decides whether the bridge can tell that the camera has drifted.
+3. If the bench says yes, build the drift check: read the camera's position, compare it with where the talker is,
+   and recall only when they disagree.
+4. Shure: read the MXA925 command strings document and check `docs/protocol-notes/shure.md` against it. Get time
+   on a real MXA array, or a capture from one, before the first site visit.
+5. An ATND1061 needs no bridge. If one arrives, run the checklist in `docs/atnd1061-recipe.md`.
+6. Bring the hard rules in `AGENTS.md` and the "Now" paragraph in `CLAUDE.md` up to date with the stack. They
+   still describe the repo before it. The maintainer approves the wording.
+7. Still blocked on outside input: the Nureva sign-in details, real NOTIFY lines for the Yamaha parser, and
+   Epiphan's REST definition for switching tracking from software.
 
 Before starting, read `AGENTS.md`. The short version: only the bench EC20 moves, every EC20 fact is cited from
 kb.epiphan.com, and no customer names or camera addresses go in the repo.

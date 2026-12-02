@@ -1,0 +1,78 @@
+# Site run sheet
+
+The order of work for a first visit to a room with a Shure MXA925 and an EC20. It assumes the bench questions in
+T6 and T7 of [the test plan](test-plan.md) have answers. Nothing on this page has been done in a real room yet.
+
+Keep the site's name, its room names, its addresses, and the names of its people out of this repository. Notes
+from the visit go in a file that isn't tracked.
+
+## Before the visit
+
+Know these from the bench, because they change the plan for the room:
+
+- Whether a preset recall holds while tracking is on (T6 steps 14 to 16, T7 steps 5 to 7). If it doesn't,
+  tracking is off in the room for voice steering, or the room uses Zone tracking alone.
+- Which preset numbers VISCA accepts, and whether they start at 0 or 1 (T6 steps 10 to 13).
+- That the bridge ran from end to end against a real array at least once, or that this visit is the first time.
+
+Ask the site's AV team for these in advance:
+
+- The Control IP address of the array, or of the reporter array if Designer's Optimize tracking is on
+- The array's firmware version
+- The ceiling height set in Designer
+- Whether the array is square or round, and which way its LED bar points
+- A floor plan with the array, the camera, the lectern, the board, and the seats
+- The EC20's address and firmware version, and whether auto tracking is in use today
+- A network port on the same network as the array and the camera
+- Whether anything else connects to the array's command port, such as a control system
+
+Bring a laptop with this repository set up, and a copy of the bench results.
+
+## In the room
+
+1. Write down what is there before changing anything: the camera's saved presets and its tracking settings.
+   If the array is already reporting talker positions, `ec20-steer` leaves its rate alone. If not, it turns
+   reporting on and off again when it stops. It prints which of the two it did. Write that line down.
+2. Put the two addresses in `.env`. Check the camera with `uv run ec20-steer version`.
+3. Save the camera presets: one per spot, and one wide shot. Use preset numbers the site agrees to give up.
+4. Copy `config.example.yaml` to `config.yaml`. Set `source.type: shure` and a first guess at `source.frame` from
+   the floor plan.
+5. Record the whole session. Add `--capture captures/visit.capture.jsonl` to every `watch` and `run` command
+   below, so the one connection that reads the array also records it. A second reader from the same laptop is
+   refused. Don't start one from another machine either: whether the array accepts a second connection is
+   unverified. Use a new capture file for each run, or pass `--append`.
+6. Run `uv run ec20-steer watch --config config.yaml --capture captures/visit.capture.jsonl`. Have one person
+   stand at the lectern and talk. If the position moves the wrong way when they step left or forward, fix
+   `rotation_deg`, `flip_x`, or `flip_y` in the frame and try again.
+7. Calibrate each spot with `uv run ec20-steer calibrate`, one person talking at a time. The walkthrough is in
+   [calibration.md](calibration.md).
+8. For a lecture room, give the lectern and board regions `priority: 1` and the seat regions a longer
+   `dwell_ms`.
+9. Watch again while the room does what it really does: the presenter walks from the lectern to the board, a
+   student asks a question, two people talk at once, and everyone goes quiet. Change thresholds until the
+   decisions look right.
+10. Run `uv run ec20-steer --dry-run run --config config.yaml` once, then without `--dry-run`. Watch the camera.
+
+## If voice steering doesn't work in the room
+
+- The array reports nothing: check its coverage, that talker position reporting isn't blocked by another
+  controller, and the address. The capture file shows whether anything arrived.
+- The camera ignores recalls: check tracking, then the preset numbers.
+- The fallback is the EC20's own Zone tracking, set up as in T7: zones on the lectern and the board, and none
+  over the seats. It needs nothing from this repository.
+
+## Before leaving
+
+- Stop the bridge cleanly with ctrl-c, and check its last line says the array's rate was left alone or written
+  back.
+- Put the camera's tracking settings back, unless the site wants the new setup left in place.
+- Copy `config.yaml` and the capture file off the laptop's working folder. Both stay out of git.
+- Write down what worked, what didn't, the two firmware versions, and every question that came up.
+
+## After the visit
+
+- Replay the capture with `source.type: replay` to tune thresholds without the room.
+- Move what the visit proved about the array from "Unverified" to a dated finding in
+  [the Shure protocol note](protocol-notes/shure.md), with no site name.
+- A short stretch of the capture can become a test fixture, after someone checks by hand that it holds nothing
+  but positions.

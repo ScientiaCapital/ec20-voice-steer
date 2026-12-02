@@ -90,10 +90,11 @@ uv run ec20-steer --help
 | `src/ec20_voice_steer/mocks/` | Mock arrays behind `ec20-steer mock`: each speaks one array's protocol and plays a scenario |
 | `docs/ec20-visca-findings.md` | What the bench found about the EC20 and VISCA, with date, firmware, and evidence |
 | `docs/atnd1061-recipe.md` | How to point an Audio-Technica ATND1061 at an EC20, and the checklist for testing it |
+| `docs/site-run-sheet.md` | The order of work for a first visit to a room with a Shure array and an EC20 |
 | `docs/calibration.md` | How to make a region by standing in a spot and talking |
 | `docs/protocol-notes/` | Per array: what is documented, with its source, and what is unverified |
 | `config.example.yaml` | An example bridge config that runs with nothing on the bench |
-| `docs/test-plan.md` | The bench tests T1 to T6 and the open questions |
+| `docs/test-plan.md` | The bench tests T1 to T7 and the open questions |
 | `.claude/agents/` | The bench team: runner, fact-checker, Edge observer, results scribe, rules reviewer (see `CLAUDE.md`) |
 | `.claude/hooks/` | Edge write guard and redaction (from the Edge Claude Kit), secrets hook |
 | `.claude/settings.json` | Permissions: reads allowed, writes ask, bypass mode off |
