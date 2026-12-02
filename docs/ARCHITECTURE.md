@@ -23,6 +23,25 @@ Until a real array is on the bench, `ec20-steer route` plays its part. It sends 
 | 4 | Pearl Mini takes the EC20 in over NDI or RTSP and records the shot changes | Pearl Mini, no code |
 | 5 | Epiphan Edge shows the recording and shares the clip | Epiphan Edge, a Claude session step, no code |
 
+## The position bridge
+
+Some arrays report where the talker is and can't send a camera command. For those, `ec20-steer run` sits between the array and the camera:
+
+```text
+ceiling array   ->   position source   ->   decision engine   ->   steerer   ->   EC20
+or a mock array      one event shape        regions, dwell,        or a dry       VISCA over IP
+                     for every array        hysteresis, silence    run            preset recall
+```
+
+| Step | What happens | Where it lives |
+|---|---|---|
+| 1 | The array reports a talker's position or the beam's angle | The array, or a mock in `src/ec20_voice_steer/mocks/` |
+| 2 | A source turns the report into one event shape, in room meters or in degrees | `src/ec20_voice_steer/sources/`, `events.py` |
+| 3 | The engine matches the event to a region and decides whether the shot should change | `engine.py`, `regions.py`, the config file |
+| 4 | The steerer recalls the preset, or only prints the decision in a dry run | `steer.py`, `visca.py` |
+
+Nothing in this path has run against a real array or a real EC20. What each array's documentation says, and what is unverified, is in `docs/protocol-notes/`. What the EC20 does with each VISCA message is T6 in the test plan, and the answers go in `docs/ec20-visca-findings.md`.
+
 ## Verified
 
 - The EC20 takes Sony VISCA on port 52381, and the port can't be changed (ec20/ec20-network-settings).
@@ -44,6 +63,7 @@ These are in `docs/test-plan.md`:
 - T3: Pearl Mini records the result and Epiphan Edge shares it.
 - T4: A real ATND1061DAN in place of the laptop.
 - T5: Dante audio from the array into the EC20, then to Pearl Nano over RTSP or SRT.
+- T6: What the EC20 does with each VISCA message, with and without the header, across the preset range, and while tracking is on.
 
 ## Unknown
 

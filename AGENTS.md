@@ -86,6 +86,8 @@ uv run ec20-steer --help
 | `src/ec20_voice_steer/sources/yamaha.py` | Keeps a Yamaha RM-CG beam direction meter running and prints its lines. No parser yet |
 | `src/ec20_voice_steer/calibrate.py` | Records samples from a source and writes a region for them to the config file |
 | `src/ec20_voice_steer/mocks/` | Mock arrays behind `ec20-steer mock`: each speaks one array's protocol and plays a scenario |
+| `docs/ec20-visca-findings.md` | What the bench found about the EC20 and VISCA, with date, firmware, and evidence |
+| `docs/atnd1061-recipe.md` | How to point an Audio-Technica ATND1061 at an EC20, and the checklist for testing it |
 | `docs/calibration.md` | How to make a region by standing in a spot and talking |
 | `docs/protocol-notes/` | Per array: what is documented, with its source, and what is unverified |
 | `config.example.yaml` | An example bridge config that runs with nothing on the bench |

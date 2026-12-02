@@ -59,6 +59,21 @@ Start here, in order:
    from Epiphan Edge.
 5. T5 needs a Dante source and a Pearl Nano. T4 needs a real ceiling array. Both wait on hardware.
 
+## Where to pick up (December 1, 2026)
+State: a stack of draft PRs adds the position bridge. `ec20-steer run` reads talker positions from an array, a
+decision engine picks a preset, and the camera is steered or, with `--dry-run`, the decision is only printed.
+Everything is tested without a network, against mock arrays. Nothing has run against a real EC20 or a real array.
+
+Start here, in order:
+1. Review and merge the stack from the bottom: engine, Shure, calibrate, VISCA probes, Nureva, Yamaha, Sennheiser,
+   docs. Each PR says what is proven and what isn't.
+2. T6 in `docs/test-plan.md` on the bench EC20, starting with steps 1, 2 and 5. Results go in the test plan and in
+   `docs/ec20-visca-findings.md`.
+3. Shure: read the MXA925 command strings document and check `docs/protocol-notes/shure.md` against it.
+4. Nureva: the adapter can't sign in. It needs the login section of Nureva's local API reference.
+5. Yamaha: the adapter has no parser. It needs real NOTIFY lines captured from an RM-CG.
+6. Sennheiser: needs an array to answer the questions in its protocol note.
+
 Before starting, read `AGENTS.md`. The short version: only the bench EC20 moves, every EC20 fact is cited from
 kb.epiphan.com, and no customer names or camera addresses go in the repo.
 
