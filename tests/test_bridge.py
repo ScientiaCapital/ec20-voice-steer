@@ -311,3 +311,19 @@ async def test_the_bridge_calls_on_event_for_every_event_before_deciding() -> No
     assert seen.count("event") == 45
     assert seen.count("decision") == 2
     assert seen[:5] == ["event"] * 5
+
+
+async def test_stopping_the_reconnect_loop_runs_the_sessions_cleanup_at_once() -> None:
+    cleaned: list[str] = []
+
+    async def session():  # type: ignore[no-untyped-def]
+        try:
+            while True:
+                yield PositionEvent("test", 1.0, 0.0)
+        finally:
+            cleaned.append("done")
+
+    stream = reconnecting(session, lambda _: None, sleep=Clock().sleep)
+    await anext(stream)
+    await stream.aclose()  # type: ignore[attr-defined]
+    assert cleaned == ["done"]

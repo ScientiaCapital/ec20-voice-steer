@@ -12,7 +12,7 @@ ones can be captured into a fixture. It yields no position events until that par
 
 import asyncio
 import contextlib
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable
 
 from ec20_voice_steer.config import SourceConfig
 from ec20_voice_steer.events import PositionEvent
@@ -93,7 +93,7 @@ class YamahaSource:
             writer.write(start_command(self.interval_ms))
             await writer.drain()
 
-    async def _session(self) -> AsyncIterator[PositionEvent]:
+    async def _session(self) -> AsyncGenerator[PositionEvent]:
         reader, writer = await self.opener(self.host, self.port)
         self._set_health(Health.CONNECTED)
         writer.write(start_command(self.interval_ms))
