@@ -156,7 +156,18 @@ Set up two zones at the front, a lectern and a board, and none over the seats. S
 | 7 | After step 5, the person in the lectern zone moves to the board zone | Unknown. Does Zone tracking take the shot back? | | This is the handover the combined setup needs |
 | 8 | Tracking off in the web interface, `recall N`, then tracking on again | The recall holds while tracking is off. Note what the camera does when tracking comes back on | | Tracking can also be stopped and started with the remote's F4 and F3 keys |
 
-### Which setup fits
+### Pulling a lost camera back
+
+This is the failure a lecture room reports: Presenter tracking is on, and the camera has locked onto someone in the seats while the presenter is still talking at the front. Set the tracking start position to a saved preset at the front, and save a preset for each place the presenter talks from.
+
+| Step | What to do | Expected | Result | Notes |
+|---|---|---|---|---|
+| 9 | Presenter tracking on. Get the camera to follow a second person into the seats while the first person keeps talking at the lectern | The camera is on the wrong person | | Note how it came to lock on them |
+| 10 | Now `uv run ec20-steer recall N` on the lectern preset | Unknown. Does the camera go to the lectern preset? | | Note each reply |
+| 11 | Keep watching after step 10 | Unknown. Does tracking pick up the person at the lectern, go back to the person in the seats, or stop? | | This decides whether a recall is enough to correct tracking |
+| 12 | Repeat steps 9 to 11 with tracking turned off just before the recall and on again just after it | Note whether tracking starts on the person in the recalled shot | | Done by hand in the web interface or with the remote |
+| 13 | `uv run ec20-steer position` while the camera is on the wrong person, and again on the lectern preset | Unknown. If both replies carry a position, the bridge could tell that the camera has drifted | | Depends on T6 step 8 |
+
 
 Fill this in from the rows above and from T6 steps 14 to 16.
 
@@ -165,6 +176,7 @@ Fill this in from the rows above and from T6 steps 14 to 16.
 | Voice only | `ec20-steer run`, from the array's positions | A recall holds with tracking off (T6 step 16) | |
 | Zone only | The EC20's Zone tracking | The camera stays on the front zones while people move in the seats (step 2) | |
 | Both | Zone tracking at the front, voice recalls for the seats | A recall holds while Zone tracking is on, and Zone tracking takes the shot back (steps 5 and 7) | |
+| Tracking, corrected by voice | Presenter tracking, with a voice recall when it is on the wrong person | A recall moves the camera and tracking then follows the person in the recalled shot (steps 10 and 11) | |
 
 `ec20-steer` can't turn tracking on or off. The documented controls are the web interface and the remote. If a recall only holds with tracking off, the combined setup needs a way to switch tracking from software, and no Epiphan page read for this plan documents one.
 
@@ -181,3 +193,4 @@ Fill this in from the rows above and from T6 steps 14 to 16.
 - What is TCP port 5678 for, and does it take VISCA (T6 step 19)?
 - Does Zone tracking keep the camera on the front of the room while people move in the seats (T7 step 2)?
 - Does a preset recall hold while Zone tracking is on, and does Zone tracking take the shot back afterward (T7 steps 5 and 7)?
+- When Presenter tracking is on the wrong person, does a preset recall put it back on the right one (T7 steps 10 and 11)?
