@@ -49,6 +49,9 @@ regions:
     shape:
       kind: polygon
       points: [[-4.0, 3.0], [4.0, 3.0], [4.0, 8.0], [-4.0, 8.0]]
+  # For a lecture room, let the front of the room outrank the seats: add `priority: 1` to the lectern and
+  # board regions, and `dwell_ms: 3000` to the seats so a student has to talk for a few seconds first.
+  #
   # An array that reports angles uses sectors. Azimuth runs from the first angle up to the second, and
   # may pass through 0.
   # - name: door side

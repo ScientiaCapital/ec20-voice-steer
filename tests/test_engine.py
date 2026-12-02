@@ -278,3 +278,82 @@ def test_a_change_held_by_the_rate_limit_happens_when_the_limit_passes() -> None
     decisions = talk(engine, AT_SEAT, 0.1, 3.0)
     assert [d.preset for d in decisions] == [3]
     assert decisions[0].at == pytest.approx(2.0)
+
+
+# per-region dwell and priority
+
+
+def front_first(**cfg: object) -> DecisionEngine:
+    """A lecture room: the lectern and board outrank the seats, and a student must talk for three seconds."""
+    regions = [
+        LECTERN.model_copy(update={"priority": 1}),
+        BOARD.model_copy(update={"priority": 1}),
+        SEATS.model_copy(update={"dwell_ms": 3000}),
+    ]
+    return make(regions, silence_ms=60000, **cfg)
+
+
+def test_a_region_can_ask_for_a_longer_dwell_than_the_engine() -> None:
+    engine = front_first()
+    talk(engine, AT_LECTERN, 0.0, 2.0)
+    assert talk(engine, AT_SEAT, 2.0, 2.5) == []
+    decisions = talk(engine, AT_SEAT, 4.5, 1.0)
+    assert [(d.preset, d.at) for d in decisions] == [(3, pytest.approx(5.0))]
+
+
+def test_a_short_remark_from_the_seats_does_not_take_the_shot() -> None:
+    engine = front_first(crosstalk_ms=0)
+    talk(engine, AT_LECTERN, 0.0, 2.0)
+    talk(engine, AT_SEAT, 2.0, 1.5)
+    talk(engine, AT_LECTERN, 3.5, 2.0)
+    assert engine.current == 1
+
+
+def test_the_priority_region_keeps_the_shot_when_two_people_talk_at_once() -> None:
+    engine = front_first()
+    talk(engine, AT_LECTERN, 0.0, 2.0)
+    decisions = []
+    for i in range(20):
+        for spot in (AT_LECTERN, AT_SEAT):
+            decisions += [d for d in [engine.feed(ev(2.0 + i / 5, spot))] if d is not None]
+    assert decisions == []
+    assert engine.current == 1
+
+
+def test_the_priority_region_takes_the_shot_back_from_the_seats_at_once() -> None:
+    engine = front_first()
+    talk(engine, AT_LECTERN, 0.0, 2.0)
+    talk(engine, AT_SEAT, 2.0, 4.0)
+    assert engine.current == 3
+    first, second = engine.feed(ev(6.0, AT_SEAT)), engine.feed(ev(6.0, AT_LECTERN))
+    assert first is None
+    assert second == Decision(1, Reason.PRIORITY, "lectern", 6.0)
+
+
+def test_two_priority_regions_talking_at_once_still_go_home() -> None:
+    engine = front_first()
+    talk(engine, AT_LECTERN, 0.0, 2.0)
+    engine.feed(ev(2.0, AT_LECTERN))
+    decision = engine.feed(ev(2.0, AT_BOARD))
+    assert decision is not None and decision.reason is Reason.CROSSTALK
+
+
+def test_equal_priorities_behave_as_before() -> None:
+    engine = make(silence_ms=60000)
+    talk(engine, AT_LECTERN, 0.0, 2.0)
+    engine.feed(ev(2.0, AT_LECTERN))
+    assert engine.feed(ev(2.0, AT_SEAT)) == Decision(0, Reason.CROSSTALK, None, 2.0)
+
+
+@pytest.mark.parametrize("seed", range(10))
+def test_priority_never_breaks_the_rate_limit(seed: int) -> None:
+    rng = random.Random(seed)
+    engine = front_first(dwell_ms=0, min_interval_ms=1000)
+    t, decisions = 0.0, []
+    for _ in range(1500):
+        t += rng.choice([0.0, 0.1, 0.2])
+        spot = rng.choice([AT_LECTERN, AT_BOARD, AT_SEAT])
+        decisions += [d for d in [engine.feed(ev(t, spot))] if d is not None]
+    gaps = [b.at - a.at for a, b in zip(decisions, decisions[1:], strict=False)]
+    assert len(decisions) >= 2
+    assert min(gaps) >= 1.0

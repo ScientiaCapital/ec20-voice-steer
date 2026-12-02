@@ -42,6 +42,7 @@ class Reason(StrEnum):
     TALKER = "talker in region"
     SILENCE = "silence"
     CROSSTALK = "more than one talker"
+    PRIORITY = "more than one talker, priority region"
 
 
 @dataclass(frozen=True)
@@ -63,7 +64,7 @@ class DecisionEngine:
         self._last_matched: float | None = None
         self._last_switch: float | None = None
         self._left_at: dict[int, float] = {}
-        self._history: deque[tuple[float, int]] = deque()
+        self._history: deque[tuple[float, Region]] = deque()
 
     def accepts(self, ev: PositionEvent) -> bool:
         if not ev.active:
@@ -87,17 +88,21 @@ class DecisionEngine:
             self._candidate = None
             return None
         self._last_matched = now
-        self._history.append((now, region.preset))
+        self._history.append((now, region))
         self._prune(now)
         if self._crosstalk():
             self._candidate = None
+            first = self._priority_region()
+            if first is not None:
+                return self._switch(first.preset, Reason.PRIORITY, first.name, now)
             return self._switch(self.cfg.home_preset, Reason.CROSSTALK, None, now)
         if region.preset == self.current:
             self._candidate = None
             return None
         if self._candidate != region.name:
             self._candidate, self._candidate_since = region.name, now
-        if now - self._candidate_since < self.cfg.dwell_ms / 1000:
+        dwell_ms = self.cfg.dwell_ms if region.dwell_ms is None else region.dwell_ms
+        if now - self._candidate_since < dwell_ms / 1000:
             return None
         left = self._left_at.get(region.preset)
         if left is not None and now - left < self.cfg.cooldown_ms / 1000:
@@ -129,12 +134,22 @@ class DecisionEngine:
         if self.cfg.crosstalk_ms == 0:
             return False
         changes = 0
-        for (t0, p0), (t1, p1) in zip(self._history, list(self._history)[1:], strict=False):
-            if p0 != p1:
+        for (t0, r0), (t1, r1) in zip(self._history, list(self._history)[1:], strict=False):
+            if r0.preset != r1.preset:
                 changes += 1
                 if t0 == t1 or changes >= 2:
                     return True
         return False
+
+    def _priority_region(self) -> Region | None:
+        """Among the regions heard in the crosstalk window, the one that outranks all the others, if there is
+        exactly one preset at the top priority."""
+        heard = [region for _, region in self._history]
+        top = max(region.priority for region in heard)
+        at_top = {region.preset: region for region in heard if region.priority == top}
+        if len(at_top) != 1 or all(region.priority == top for region in heard):
+            return None
+        return next(iter(at_top.values()))
 
     def _switch(self, preset: int, reason: Reason, region: str | None, now: float) -> Decision | None:
         if preset == self.current:

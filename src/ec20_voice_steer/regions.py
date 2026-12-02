@@ -110,6 +110,11 @@ class Region(BaseModel):
     name: str = Field(min_length=1)
     preset: int = Field(ge=0, le=MAX_PRESET)
     shape: Annotated[Box | Polygon | Sector, Field(discriminator="kind")]
+    dwell_ms: int | None = Field(default=None, ge=0)
+    """How long a talker must stay here before the shot changes. Leave out to use the engine's `dwell_ms`."""
+    priority: int = 0
+    """When talkers in different regions talk at once, the region with the highest priority keeps the shot.
+    With equal priorities the engine goes home."""
 
     def contains(self, ev: PositionEvent, margin_m: float = 0.0, margin_deg: float = 0.0) -> bool:
         return self.shape.contains(ev, margin_deg if isinstance(self.shape, Sector) else margin_m)
