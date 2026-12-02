@@ -33,11 +33,15 @@ Nothing here has run against a real array yet. The steps below work against the 
 
 3. Repeat for each spot. Running it again with the same `--region` name replaces that region.
 
-4. Check the result with a dry run of the bridge. Walk between the spots while talking and watch the decisions.
+4. Check the result with the live view. Walk between the spots while talking. Each position is printed with the
+   region it falls in, and each decision the bridge would make is marked with `>>>`. It contacts no camera.
 
    ```bash
-   uv run ec20-steer --dry-run run --config config.yaml
+   uv run ec20-steer watch --config config.yaml
    ```
+
+   A talker who shows as "outside every region" while standing in a spot means the region is too small or in
+   the wrong place. A decision that comes too early or too late is a threshold to change in the config file.
 
 ## What it writes
 

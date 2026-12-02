@@ -1,10 +1,10 @@
 """Command line: `ec20-steer version | save N | recall N | home | position | moveto | probe-tcp | route | run |
-calibrate | mock | listen`.
+watch | calibrate | capture | mock | listen`.
 
 `version`, `save`, `recall`, `home`, `position`, `moveto`, `probe-tcp`, `route` and `run` send to one camera
 address. Use a bench EC20 only. `listen` plays the camera: it binds a local UDP port, decodes what a sender such
 as a ceiling array sends, and never contacts a camera. `mock` plays an array on a local TCP port and contacts
-nothing. `calibrate` reads an array and writes a region to the config file, and contacts no camera. With
+nothing. `calibrate`, `capture` and `watch` read an array and contact no camera. With
 `--dry-run` no command contacts a camera: `run` prints its decisions and the others print what they would have
 done.
 """
@@ -18,8 +18,10 @@ from pathlib import Path
 
 from ec20_voice_steer import __version__
 from ec20_voice_steer.calibrate import CalibrateError, collect, region_from, summarize, write_region
+from ec20_voice_steer.capture import CaptureError, Recorder, capture, check_new_capture
 from ec20_voice_steer.config import ConfigError, load_config
 from ec20_voice_steer.engine import DecisionEngine
+from ec20_voice_steer.events import PositionEvent
 from ec20_voice_steer.listener import ListenError, serve
 from ec20_voice_steer.mocks import MOCKS, UDP_MOCKS, serve_mock
 from ec20_voice_steer.router import WIDE, Router, load_zone_config
@@ -27,7 +29,7 @@ from ec20_voice_steer.scenarios import SCENARIOS
 from ec20_voice_steer.settings import SettingsError, TargetError, check_target, load_settings
 from ec20_voice_steer.sources import SourceError
 from ec20_voice_steer.sources.registry import make_source
-from ec20_voice_steer.steer import Steerer, run_bridge
+from ec20_voice_steer.steer import Steerer, describe, run_bridge
 from ec20_voice_steer.visca import MAX_PRESET, PORT, Framing, ReplyKind, ViscaIP, parse_pan_tilt, probe_tcp
 
 
@@ -75,6 +77,8 @@ def build_parser() -> argparse.ArgumentParser:
     run = sub.add_parser("run", help="read talker positions from the source in a config file and steer the camera")
     run.add_argument("--config", type=Path, required=True, help="bridge config file (see config.example.yaml)")
     run.add_argument("--log", type=Path, default=Path("docs/run.log"), help="append each decision here")
+    run.add_argument("--capture", type=Path, help="also record every event to this capture file")
+    run.add_argument("--append", action="store_true", help="add to a capture file that already holds events")
     cal = sub.add_parser("calibrate", help="stand in a spot and talk: record samples and write a region for it")
     cal.add_argument("--config", type=Path, required=True, help="bridge config file to read and update")
     cal.add_argument("--source", help="source type to read (default: source.type in the config file)")
@@ -82,6 +86,15 @@ def build_parser() -> argparse.ArgumentParser:
     cal.add_argument("--preset", type=_preset, required=True, metavar="N", help="the EC20 preset for this region")
     cal.add_argument("--samples", type=int, default=25, help="how many position samples to record (default 25)")
     cal.add_argument("--wait", type=float, default=30.0, help="give up after this many seconds (default 30)")
+    watch = sub.add_parser("watch", help="show each position, the region it is in, and each decision. No camera")
+    watch.add_argument("--config", type=Path, required=True, help="bridge config file")
+    watch.add_argument("--capture", type=Path, help="also record every event to this capture file")
+    watch.add_argument("--append", action="store_true", help="add to a capture file that already holds events")
+    cap = sub.add_parser("capture", help="record what the array reports to a file, to play back later")
+    cap.add_argument("--config", type=Path, required=True, help="bridge config file that names the source")
+    cap.add_argument("--out", type=Path, required=True, help="capture file to append to (keep it out of git)")
+    cap.add_argument("--seconds", type=float, help="stop after this long (default: until ctrl-c)")
+    cap.add_argument("--append", action="store_true", help="add to a capture file that already holds events")
     mock = sub.add_parser("mock", help="play an array: speak its protocol on a local port and run a scenario")
     mock.add_argument("--source", required=True, choices=sorted({**MOCKS, **UDP_MOCKS}), help="which array to play")
     mock.add_argument("--scenario", default="walk", choices=sorted(SCENARIOS), help="what the talkers do")
@@ -185,8 +198,19 @@ async def _run(args: argparse.Namespace, cam: ViscaIP | None) -> int:
     """`run` with no camera is the dry run. The source is built before anything is sent, so a bad config
     file moves nothing."""
     cfg = await asyncio.to_thread(load_config, args.config)
+    if not cfg.regions:
+        raise ConfigError(f"{args.config} has no regions yet: make some with ec20-steer calibrate")
     source = make_source(cfg.source, load_settings())
-    await run_bridge(source, DecisionEngine(cfg.engine, cfg.regions), Steerer(cam, log_path=args.log))
+    if args.capture:
+        await asyncio.to_thread(check_new_capture, args.capture, args.append)
+    recorder = Recorder(args.capture) if args.capture else None
+    try:
+        await run_bridge(
+            source, DecisionEngine(cfg.engine, cfg.regions), Steerer(cam, log_path=args.log), on_event=recorder
+        )
+    finally:
+        if recorder is not None:
+            recorder.close()
     return 0
 
 
@@ -215,11 +239,53 @@ async def _calibrate(args: argparse.Namespace) -> int:
     return 0
 
 
+async def _watch(args: argparse.Namespace) -> int:
+    """The live view for calibrating and tuning. It is always a dry run: there is no camera to send to."""
+    cfg = await asyncio.to_thread(load_config, args.config)
+    source = make_source(cfg.source, load_settings())
+    engine = DecisionEngine(cfg.engine, cfg.regions)
+    steerer = Steerer(None, echo=lambda line: print(f">>> {line}", flush=True))
+    if args.capture:
+        await asyncio.to_thread(check_new_capture, args.capture, args.append)
+    recorder = Recorder(args.capture) if args.capture else None
+
+    async def show(ev: PositionEvent) -> None:
+        print(describe(ev, engine), flush=True)
+        if recorder is not None:
+            await recorder(ev)
+
+    try:
+        await run_bridge(source, engine, steerer, on_event=show)
+    finally:
+        if recorder is not None:
+            recorder.close()
+    return 0
+
+
+async def _capture(args: argparse.Namespace) -> int:
+    """Reads the array only and contacts no camera. The file holds positions, never audio."""
+    cfg = await asyncio.to_thread(load_config, args.config)
+    await asyncio.to_thread(check_new_capture, args.out, args.append)
+    source = make_source(cfg.source, load_settings())
+    print(f"capturing to {args.out} (ctrl-c to stop)")
+    try:
+        count = await asyncio.wait_for(capture(source, args.out), args.seconds)
+    except TimeoutError:
+        print(f"stopped after {args.seconds:.0f} s")
+        return 0
+    print(f"the source ended after {count} events")
+    return 0
+
+
 async def _main(args: argparse.Namespace) -> int:
     if args.command == "listen":
         return await _listen(args)
     if args.command == "calibrate":
         return await _calibrate(args)
+    if args.command == "capture":
+        return await _capture(args)
+    if args.command == "watch":
+        return await _watch(args)
     if args.command == "mock":
         try:
             await serve_mock(args.source, args.scenario, args.bind, args.mock_port)
@@ -266,7 +332,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         return asyncio.run(_main(args))
-    except (SettingsError, ConfigError, SourceError, TargetError, CalibrateError) as exc:
+    except (SettingsError, ConfigError, SourceError, TargetError, CalibrateError, CaptureError) as exc:
         print(exc, file=sys.stderr)
         return 2
     except KeyboardInterrupt:

@@ -55,6 +55,8 @@ class SourceConfig(BaseModel):
     type: str
     scenario: str | None = None
     """Which scripted scenario to play. Only the `scenario` source reads this."""
+    capture: Path | None = None
+    """Which capture file to play. Only the `replay` source reads this."""
     rate_ms: int = Field(default=200, ge=100, le=99999)
     """How often the array should report positions, for arrays that let the reader choose."""
     frame: RoomFrame = Field(default_factory=RoomFrame)
@@ -65,7 +67,8 @@ class BridgeConfig(BaseModel):
 
     source: SourceConfig
     engine: EngineConfig = Field(default_factory=EngineConfig)
-    regions: list[Region] = Field(min_length=1)
+    regions: list[Region] = Field(default_factory=list)
+    """May be empty, so `watch` and `calibrate` work in a room that has no regions yet. `run` needs at least one."""
 
     @model_validator(mode="after")
     def _unique_names(self) -> Self:

@@ -4,12 +4,13 @@ from collections.abc import Callable
 
 from ec20_voice_steer.config import SourceConfig
 from ec20_voice_steer.settings import Settings
-from ec20_voice_steer.sources import PositionSource, SourceError, nureva, scenario, sennheiser, shure, yamaha
+from ec20_voice_steer.sources import PositionSource, SourceError, nureva, replay, scenario, sennheiser, shure, yamaha
 
 Builder = Callable[[SourceConfig, Settings], PositionSource]
 
 SOURCES: dict[str, Builder] = {
     "nureva": nureva.build,
+    "replay": replay.build,
     "scenario": scenario.build,
     "sennheiser": sennheiser.build,
     "shure": shure.build,

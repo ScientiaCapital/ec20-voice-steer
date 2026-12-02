@@ -246,3 +246,14 @@ def test_probe_tcp_prints_the_result_and_opens_no_udp_camera(
 def test_probe_tcp_refuses_a_public_address(capsys: pytest.CaptureFixture[str]) -> None:
     assert cli.main(["--ip", "192.0.3.10", "probe-tcp"]) == 2
     assert "public address" in capsys.readouterr().err
+
+
+def test_watch_prints_each_position_and_each_decision_and_opens_no_camera(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], blip: Path
+) -> None:
+    opened = record_open(monkeypatch)
+    assert cli.main(["--ip", "192.0.2.10", "watch", "--config", str(blip)]) == 0
+    assert opened == []
+    out = capsys.readouterr().out
+    assert "in lectern (preset 1)" in out
+    assert ">>> " in out and "dry run, nothing sent" in out
