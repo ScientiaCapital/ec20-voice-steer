@@ -198,6 +198,8 @@ async def _run(args: argparse.Namespace, cam: ViscaIP | None) -> int:
     """`run` with no camera is the dry run. The source is built before anything is sent, so a bad config
     file moves nothing."""
     cfg = await asyncio.to_thread(load_config, args.config)
+    if not cfg.regions:
+        raise ConfigError(f"{args.config} has no regions yet: make some with ec20-steer calibrate")
     source = make_source(cfg.source, load_settings())
     if args.capture:
         await asyncio.to_thread(check_new_capture, args.capture, args.append)

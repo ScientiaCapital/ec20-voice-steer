@@ -259,9 +259,9 @@ def test_duplicate_region_names_are_refused(tmp_path: Path) -> None:
         load_config(write(tmp_path, text))
 
 
-def test_a_config_with_no_regions_is_refused(tmp_path: Path) -> None:
-    with pytest.raises(ConfigError, match="regions"):
-        load_config(write(tmp_path, "source: {type: scenario}\nregions: []\n"))
+def test_a_config_with_no_regions_loads_so_a_new_room_can_be_calibrated(tmp_path: Path) -> None:
+    assert load_config(write(tmp_path, "source: {type: scenario}\nregions: []\n")).regions == []
+    assert load_config(write(tmp_path, "source: {type: scenario}\n")).regions == []
 
 
 # the live view

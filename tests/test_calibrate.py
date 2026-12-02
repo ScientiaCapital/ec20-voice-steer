@@ -142,10 +142,10 @@ def test_a_region_with_the_same_name_is_replaced_in_place() -> None:
 
 def test_a_file_that_would_not_load_afterwards_is_not_written(tmp_path: Path) -> None:
     path = tmp_path / "config.yaml"
-    path.write_text("regions: []\n")
+    path.write_text("engine: {dwell_ms: -5}\n")
     with pytest.raises(ConfigError, match="nothing was written"):
         write_region(path, Region(name="door", preset=4, shape=Box(x=(3, 4), y=(6, 7))))
-    assert path.read_text() == "regions: []\n"
+    assert path.read_text() == "engine: {dwell_ms: -5}\n"
     assert not (tmp_path / "config.yaml.bak").exists()
 
 
@@ -207,3 +207,18 @@ def test_calibrate_can_name_another_source_type(capsys: pytest.CaptureFixture[st
     args = ["calibrate", "--config", str(standing), "--source", "shure", "--region", "door", "--preset", "4"]
     assert cli.main(args) == 2
     assert "EC20_STEER_SOURCE_HOST" in capsys.readouterr().err
+
+
+def test_the_first_region_of_a_new_room_can_be_calibrated_into_a_config_with_none(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    monkeypatch.setitem(SCENARIOS, "standing", lambda: [Step(0.0, (Talker(1, 3.0, 6.0, 1.6),))] * 30)
+    path = tmp_path / "config.yaml"
+    path.write_text("source: {type: scenario, scenario: standing}\n")
+    assert cli.main(["--dry-run", "run", "--config", str(path)]) == 2
+    assert "has no regions yet" in capsys.readouterr().err
+    assert cli.main(["watch", "--config", str(path)]) == 0
+    assert "outside every region" in capsys.readouterr().out
+    assert cli.main(["calibrate", "--config", str(path), "--region", "door", "--preset", "4"]) == 0
+    assert [r.name for r in load_config(path).regions] == ["door"]
+    assert cli.main(["--dry-run", "run", "--config", str(path)]) == 0
