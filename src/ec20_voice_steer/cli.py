@@ -21,7 +21,7 @@ from ec20_voice_steer.calibrate import CalibrateError, collect, region_from, sum
 from ec20_voice_steer.config import ConfigError, load_config
 from ec20_voice_steer.engine import DecisionEngine
 from ec20_voice_steer.listener import ListenError, serve
-from ec20_voice_steer.mocks import MOCKS, serve_mock
+from ec20_voice_steer.mocks import MOCKS, UDP_MOCKS, serve_mock
 from ec20_voice_steer.router import WIDE, Router, load_zone_config
 from ec20_voice_steer.scenarios import SCENARIOS
 from ec20_voice_steer.settings import SettingsError, TargetError, check_target, load_settings
@@ -83,7 +83,7 @@ def build_parser() -> argparse.ArgumentParser:
     cal.add_argument("--samples", type=int, default=25, help="how many position samples to record (default 25)")
     cal.add_argument("--wait", type=float, default=30.0, help="give up after this many seconds (default 30)")
     mock = sub.add_parser("mock", help="play an array: speak its protocol on a local port and run a scenario")
-    mock.add_argument("--source", required=True, choices=sorted(MOCKS), help="which array to play")
+    mock.add_argument("--source", required=True, choices=sorted({**MOCKS, **UDP_MOCKS}), help="which array to play")
     mock.add_argument("--scenario", default="walk", choices=sorted(SCENARIOS), help="what the talkers do")
     mock.add_argument("--bind", default="127.0.0.1", help="local address to listen on (default: this machine only)")
     mock.add_argument("--port", dest="mock_port", type=int, help="TCP port (default: the array's documented port)")
