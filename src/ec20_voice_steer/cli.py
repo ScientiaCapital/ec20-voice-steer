@@ -18,7 +18,7 @@ from pathlib import Path
 
 from ec20_voice_steer import __version__
 from ec20_voice_steer.calibrate import CalibrateError, collect, region_from, summarize, write_region
-from ec20_voice_steer.capture import CaptureError, Recorder, capture
+from ec20_voice_steer.capture import CaptureError, Recorder, capture, check_new_capture
 from ec20_voice_steer.config import ConfigError, load_config
 from ec20_voice_steer.engine import DecisionEngine
 from ec20_voice_steer.events import PositionEvent
@@ -78,6 +78,7 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--config", type=Path, required=True, help="bridge config file (see config.example.yaml)")
     run.add_argument("--log", type=Path, default=Path("docs/run.log"), help="append each decision here")
     run.add_argument("--capture", type=Path, help="also record every event to this capture file")
+    run.add_argument("--append", action="store_true", help="add to a capture file that already holds events")
     cal = sub.add_parser("calibrate", help="stand in a spot and talk: record samples and write a region for it")
     cal.add_argument("--config", type=Path, required=True, help="bridge config file to read and update")
     cal.add_argument("--source", help="source type to read (default: source.type in the config file)")
@@ -88,10 +89,12 @@ def build_parser() -> argparse.ArgumentParser:
     watch = sub.add_parser("watch", help="show each position, the region it is in, and each decision. No camera")
     watch.add_argument("--config", type=Path, required=True, help="bridge config file")
     watch.add_argument("--capture", type=Path, help="also record every event to this capture file")
+    watch.add_argument("--append", action="store_true", help="add to a capture file that already holds events")
     cap = sub.add_parser("capture", help="record what the array reports to a file, to play back later")
     cap.add_argument("--config", type=Path, required=True, help="bridge config file that names the source")
     cap.add_argument("--out", type=Path, required=True, help="capture file to append to (keep it out of git)")
     cap.add_argument("--seconds", type=float, help="stop after this long (default: until ctrl-c)")
+    cap.add_argument("--append", action="store_true", help="add to a capture file that already holds events")
     mock = sub.add_parser("mock", help="play an array: speak its protocol on a local port and run a scenario")
     mock.add_argument("--source", required=True, choices=sorted({**MOCKS, **UDP_MOCKS}), help="which array to play")
     mock.add_argument("--scenario", default="walk", choices=sorted(SCENARIOS), help="what the talkers do")
@@ -196,6 +199,8 @@ async def _run(args: argparse.Namespace, cam: ViscaIP | None) -> int:
     file moves nothing."""
     cfg = await asyncio.to_thread(load_config, args.config)
     source = make_source(cfg.source, load_settings())
+    if args.capture:
+        await asyncio.to_thread(check_new_capture, args.capture, args.append)
     recorder = Recorder(args.capture) if args.capture else None
     try:
         await run_bridge(
@@ -238,6 +243,8 @@ async def _watch(args: argparse.Namespace) -> int:
     source = make_source(cfg.source, load_settings())
     engine = DecisionEngine(cfg.engine, cfg.regions)
     steerer = Steerer(None, echo=lambda line: print(f">>> {line}", flush=True))
+    if args.capture:
+        await asyncio.to_thread(check_new_capture, args.capture, args.append)
     recorder = Recorder(args.capture) if args.capture else None
 
     async def show(ev: PositionEvent) -> None:
@@ -256,6 +263,7 @@ async def _watch(args: argparse.Namespace) -> int:
 async def _capture(args: argparse.Namespace) -> int:
     """Reads the array only and contacts no camera. The file holds positions, never audio."""
     cfg = await asyncio.to_thread(load_config, args.config)
+    await asyncio.to_thread(check_new_capture, args.out, args.append)
     source = make_source(cfg.source, load_settings())
     print(f"capturing to {args.out} (ctrl-c to stop)")
     try:

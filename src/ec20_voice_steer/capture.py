@@ -71,6 +71,13 @@ def read_capture(path: Path) -> tuple[list[tuple[float, PositionEvent]], float |
     return records, end
 
 
+def check_new_capture(out: Path, append: bool = False) -> None:
+    """Refuse to add to a file that already holds a capture, unless asked to. Two sessions in one file would
+    be two timelines that both start at zero."""
+    if not append and out.exists() and out.stat().st_size > 0:
+        raise CaptureError(f"{out} already holds a capture: choose another file, or pass --append to add to it")
+
+
 class Recorder:
     """Writes events to a capture file as something else reads them, so one connection can steer and record.
     Call it with each event, and `close` it when the session ends."""

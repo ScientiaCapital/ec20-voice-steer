@@ -6,7 +6,16 @@ import pytest
 from test_bridge import EXAMPLE, Clock
 
 from ec20_voice_steer import cli
-from ec20_voice_steer.capture import CaptureError, Recorder, capture, end_line, from_line, read_capture, to_line
+from ec20_voice_steer.capture import (
+    CaptureError,
+    Recorder,
+    capture,
+    check_new_capture,
+    end_line,
+    from_line,
+    read_capture,
+    to_line,
+)
 from ec20_voice_steer.config import RoomFrame, SourceConfig, load_config
 from ec20_voice_steer.engine import DecisionEngine
 from ec20_voice_steer.events import PositionEvent, Units
@@ -235,3 +244,53 @@ def test_run_and_watch_can_record_while_they_read(
         records, end = read_capture(out)
         assert len(records) == 3 and end is not None
     capsys.readouterr()
+
+
+# guards
+
+
+async def test_a_capture_with_no_end_mark_is_replayed_and_says_so(tmp_path: Path) -> None:
+    out = tmp_path / "c.jsonl"
+    out.write_text(to_line(PositionEvent("scenario", 0.0, 0.0, x=0.0, y=0.8), 0.0) + "\n")
+    clock, said = Clock(), []
+    source = ReplaySource(out, clock=clock, sleep=clock.sleep, wall=clock, echo=said.append)
+    assert len([ev async for ev in source.events()]) == 1
+    assert said == ["replay: this capture has no end mark, so quiet time after its last event is unknown"]
+
+
+async def test_a_capture_with_an_end_mark_says_nothing(tmp_path: Path) -> None:
+    out = tmp_path / "c.jsonl"
+    out.write_text(to_line(PositionEvent("scenario", 0.0, 0.0, x=0.0, y=0.8), 0.0) + "\n" + end_line(1.0) + "\n")
+    clock, said = Clock(), []
+    source = ReplaySource(out, clock=clock, sleep=clock.sleep, wall=clock, echo=said.append)
+    [ev async for ev in source.events()]
+    assert said == []
+
+
+def test_an_existing_capture_is_not_added_to_by_accident(tmp_path: Path) -> None:
+    out = tmp_path / "c.jsonl"
+    check_new_capture(out)
+    out.write_text("")
+    check_new_capture(out)
+    out.write_text(end_line(1.0) + "\n")
+    with pytest.raises(CaptureError, match="--append"):
+        check_new_capture(out)
+    check_new_capture(out, append=True)
+
+
+def test_the_commands_refuse_an_existing_capture_unless_append_is_given(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    monkeypatch.setitem(SCENARIOS, "blip", lambda: [Step(0.0, (Talker(1, 0.0, 0.8, 1.6),))] * 2)
+    live = tmp_path / "live.yaml"
+    live.write_text(EXAMPLE.read_text().replace("scenario: walk ", "scenario: blip "))
+    out = tmp_path / "c.capture.jsonl"
+    base = ["--dry-run", "watch", "--config", str(live), "--capture", str(out)]
+    assert cli.main(base) == 0
+    before = out.read_text()
+    assert cli.main(base) == 2
+    assert "already holds a capture" in capsys.readouterr().err
+    assert out.read_text() == before
+    assert cli.main([*base, "--append"]) == 0
+    assert len(read_capture(out)[0]) == 4
+    assert cli.main(["capture", "--config", str(live), "--out", str(out)]) == 2

@@ -14,6 +14,7 @@ from pathlib import Path
 from ec20_voice_steer.capture import read_capture
 from ec20_voice_steer.config import RoomFrame, SourceConfig
 from ec20_voice_steer.events import PositionEvent
+from ec20_voice_steer.listener import say
 from ec20_voice_steer.settings import Settings
 from ec20_voice_steer.sources import Health, SourceError
 from ec20_voice_steer.sources.shure import ShureParseError, ShureSource, parse_talker_positions
@@ -29,8 +30,9 @@ class ReplaySource:
         clock: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         wall: Callable[[], float] = time.time,
+        echo: Callable[[str], None] = say,
     ) -> None:
-        self.path, self.clock, self.sleep, self.wall = path, clock, sleep, wall
+        self.path, self.clock, self.sleep, self.wall, self.echo = path, clock, sleep, wall, echo
         self.health = Health.IDLE
         self._shure = ShureSource("replay", frame=frame)
         """Never connected. It is here for its parser and its frame."""
@@ -68,7 +70,9 @@ class ReplaySource:
             last = (t, ev.raw)
             for out in self._again(ev, now, wall):
                 yield out
-        if end is not None and end - (self.clock() - started) > 0:
+        if end is None:
+            self.echo("replay: this capture has no end mark, so quiet time after its last event is unknown")
+        elif end - (self.clock() - started) > 0:
             await self.sleep(end - (self.clock() - started))
 
 
