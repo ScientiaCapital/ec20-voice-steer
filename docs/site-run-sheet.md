@@ -42,7 +42,7 @@ Bring a laptop with this repository set up, and a copy of the bench results. Als
 
 1. Name the site camera out loud before anything is sent to it. Write down what is there before changing
    anything: the camera's saved presets and its tracking settings. The talker position rate is one setting for
-   the whole array, and it stays on the array after a power cycle.
+   the whole array. Whether it survives a power cycle isn't documented, so check it at the bench.
    If the array is already reporting talker positions, `ec20-steer` leaves its rate alone. If not, it turns
    reporting on and off again when it stops. It prints which of the two it did. Write that line down. If the
    connection drops, or the bridge stops without a clean exit, the old rate is not written back until a later

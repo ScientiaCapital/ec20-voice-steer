@@ -71,7 +71,7 @@ Bench Dante source: the ceiling array if one is available, or any Dante mic, mix
 | 5 | Stream from Pearl Nano to a test endpoint and record locally | The stream and the recording carry the Dante audio | |
 | 6 | Run T2 at the same time, with the array steering the camera | Shots change on each zone event and the audio stays continuous | Watch lip sync and note it, but don't claim it in docs |
 | 7 | Watch the Pearl Nano in Epiphan Edge | The device and its recording show in Edge | |
-| 8 | Route the array's single mixed output to the EC20 in Dante Controller: for a Shure MXA array the automix output, for an ATND1061DAN set Dante Tx#6 to Automix and use CH6/AutoMix, for a Sennheiser TeamConnect Ceiling 2 the output that carries the room mix | The EC20 meter moves, with no mixer in between. Note whether one channel fills both sides of the stereo pair | Sources: Shure MXA925 guide (Dante channels), ATND1061 user manual v9 (Dante channel list), TeamConnect Ceiling 2 firmware 1.6.4 release notes. The Sennheiser channel assignment isn't read yet |
+| 8 | Route the array's single mixed output to the EC20 in Dante Controller: for a Shure MXA array the automix output, for an ATND1061DAN set Dante Tx#6 to Automix and use CH6/AutoMix, for a Sennheiser TeamConnect Ceiling 2 the output that carries the room mix | Expected, not yet confirmed: the EC20 meter moves, with no mixer in between. Note whether one channel fills both sides of the stereo pair | Sources: Shure MXA925 guide (Dante channels), ATND1061 user manual v9 (Dante channel list), TeamConnect Ceiling 2 firmware 1.6.4 release notes. The Sennheiser channel assignment isn't read yet |
 
 ## T6: What the EC20 does with each VISCA message
 

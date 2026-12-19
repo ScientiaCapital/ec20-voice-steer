@@ -39,9 +39,9 @@ example line. The MXA925 page shows no version number, so it can't be compared w
   talker is far away. Shure's advice: keep talkers within 16 ft (4.9 m) and make sure the ceiling height matches
   what is entered in Designer.
 - Shure describes a `TALKER_POSITION_SENSITIVITY` command as raising the number of reports. Shure says it may have
-  other unintended effects and to test thoroughly. What it does on a real array is a bench question. It is listed on the MXA925 page. It was not in version 0.5 of the MXA920
-  command strings. The adapter doesn't send it. Whether the MXA925 firmware on a given site has it is a check for
-  that site.
+  other unintended effects and to test thoroughly. What it does on a real array is a bench question. It is listed
+  on the MXA925 page. It was not in version 0.5 of the MXA920 command strings. The adapter doesn't send it.
+  Whether the MXA925 firmware on a given site has it is a check for that site.
 - The talker position commands work with automatic coverage on or off.
 
 ## Reported, not re-read here
