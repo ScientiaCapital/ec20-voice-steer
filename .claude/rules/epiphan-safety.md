@@ -17,5 +17,5 @@
   tests/hook-test.sh` checks them against the redaction cases shared with Fleetwatch.
 - Preview frames may show people. Describe them by role and state only.
 - No claim about timing or alignment across cameras or devices, in code, comments, docs or chat.
-- VISCA over IP is outside Epiphan Edge and outside the write guard. `ec20-steer` sends straight to a camera, so
+- VISCA over IP and the camera's REST API are outside Epiphan Edge and outside the write guard. `ec20-steer` sends straight to a camera (the REST login is in `.env`, never in the repo), so
   run it only against the bench EC20 the maintainer named in that session. `save` overwrites a preset with no undo.
