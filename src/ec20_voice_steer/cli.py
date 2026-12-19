@@ -1,8 +1,9 @@
-"""Command line: `ec20-steer version | save N | recall N | home | position | moveto | probe-tcp | route | run |
-watch | calibrate | capture | mock | listen`.
+"""Command line: `ec20-steer version | save N | recall N | home | position | moveto | probe-tcp | tracking |
+rest-position | route | run | watch | calibrate | capture | mock | listen`.
 
-`version`, `save`, `recall`, `home`, `position`, `moveto`, `probe-tcp`, `route` and `run` send to one camera
-address. Use a bench EC20 only. `listen` plays the camera: it binds a local UDP port, decodes what a sender such
+`version`, `save`, `recall`, `home`, `position`, `moveto`, `probe-tcp`, `tracking`, `rest-position`, `route` and
+`run` send to one camera address (`tracking` and `rest-position` over its HTTP REST API, the rest over VISCA).
+Use a bench EC20 only. `listen` plays the camera: it binds a local UDP port, decodes what a sender such
 as a ceiling array sends, and never contacts a camera. `mock` plays an array on a local TCP port and contacts
 nothing. `calibrate`, `capture` and `watch` read an array and contact no camera. With
 `--dry-run` no command contacts a camera: `run` prints its decisions and the others print what they would have
@@ -24,6 +25,7 @@ from ec20_voice_steer.engine import DecisionEngine
 from ec20_voice_steer.events import PositionEvent
 from ec20_voice_steer.listener import ListenError, serve
 from ec20_voice_steer.mocks import MOCKS, UDP_MOCKS, serve_mock
+from ec20_voice_steer.rest import TRACKING_MODES, Ec20Rest, RestError
 from ec20_voice_steer.router import WIDE, Router, load_zone_config
 from ec20_voice_steer.scenarios import SCENARIOS
 from ec20_voice_steer.settings import SettingsError, TargetError, check_target, load_settings
@@ -67,6 +69,16 @@ def build_parser() -> argparse.ArgumentParser:
     moveto = sub.add_parser("moveto", help="move to an absolute pan and tilt position, in the camera's own steps")
     moveto.add_argument("pan", type=int)
     moveto.add_argument("tilt", type=int)
+    tracking = sub.add_parser(
+        "tracking", help="read or set auto tracking over the REST API (needs EC20_STEER_USER and EC20_STEER_PASSWORD)"
+    )
+    tracking.add_argument("action", choices=("status", "on", "off"))
+    tracking.add_argument(
+        "--mode",
+        choices=TRACKING_MODES,
+        help="also set the tracking mode, using the spec's value names. Read `tracking status` first",
+    )
+    sub.add_parser("rest-position", help="read pan, tilt and zoom over the REST API")
     probe = sub.add_parser("probe-tcp", help="send the version inquiry over TCP and print what comes back")
     probe.add_argument("--tcp-port", type=int, default=5678, help="TCP port to try (default 5678)")
     route = sub.add_parser("route", help="play the mic array: keys 1-9 are zones, 0 is wide, q quits")
@@ -277,6 +289,33 @@ async def _capture(args: argparse.Namespace) -> int:
     return 0
 
 
+async def _rest(ip: str, args: argparse.Namespace, timeout_s: float) -> int:
+    """`tracking` and `rest-position`: the camera's HTTP REST API, signed in with the login from `.env`."""
+    settings = load_settings()
+    password = settings.password.get_secret_value() if settings.password else ""
+    if not settings.user or not password:
+        print("no REST login: set EC20_STEER_USER and EC20_STEER_PASSWORD in .env", file=sys.stderr)
+        return 2
+    api = Ec20Rest.open(ip, settings.user, password, timeout_s)
+    try:
+        if args.command == "rest-position":
+            print(await api.get_position())
+            return 0
+        if args.action == "status":
+            if args.mode:
+                print("status only reads: --mode is ignored", file=sys.stderr)
+        elif args.action == "on" or args.action == "off" or args.mode:
+            await api.set_tracking(args.action == "on", args.mode)
+        for key, value in (await api.get_ai_param()).items():
+            print(f"{key}: {value}")
+        return 0
+    except RestError as exc:
+        print(exc, file=sys.stderr)
+        return 1
+    finally:
+        await api.close()
+
+
 async def _main(args: argparse.Namespace) -> int:
     if args.command == "listen":
         return await _listen(args)
@@ -314,6 +353,8 @@ async def _main(args: argparse.Namespace) -> int:
     if args.command == "probe-tcp":
         print(f"tcp port {args.tcp_port}: {await probe_tcp(ip, args.tcp_port, timeout_s)}")
         return 0
+    if args.command in ("tracking", "rest-position"):
+        return await _rest(ip, args, timeout_s)
     framing = Framing.RAW if args.raw else Framing.HEADER
     cam = await ViscaIP.open(ip, args.port or settings.port, timeout_s, framing)
     try:

@@ -1,0 +1,223 @@
+import json
+
+import httpx
+import pytest
+from conftest import FAKE_IP
+
+from ec20_voice_steer import cli
+from ec20_voice_steer.rest import Ec20Rest, Position, RestError
+
+CHALLENGE = 'Digest realm="ec20", nonce="abc123", qop="auth", algorithm=MD5'
+USER, PASSWORD = "bench-user", "bench-secret"
+
+
+class FakeCamera:
+    """Answers like the REST API: a Digest challenge first, then the endpoint. Records each signed-in request."""
+
+    def __init__(self, replies: dict[tuple[str, str], tuple[int, object]] | None = None) -> None:
+        self.requests: list[httpx.Request] = []
+        self.replies = replies or {}
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        if not request.headers.get("authorization", "").startswith("Digest "):
+            return httpx.Response(401, headers={"www-authenticate": CHALLENGE})
+        self.requests.append(request)
+        status, body = self.replies.get((request.method, request.url.path), (200, None))
+        return httpx.Response(status, json=body) if body is not None else httpx.Response(status)
+
+
+def api(camera: FakeCamera) -> Ec20Rest:
+    return Ec20Rest.open(FAKE_IP, USER, PASSWORD, 1.0, transport=httpx.MockTransport(camera))
+
+
+async def test_signs_in_with_digest_and_reads_tracking() -> None:
+    camera = FakeCamera({("GET", "/api/v1/ai/param"): (200, {"enable": "off", "mode": "zone"})})
+    client = api(camera)
+    try:
+        assert await client.get_ai_param() == {"enable": "off", "mode": "zone"}
+    finally:
+        await client.close()
+    assert len(camera.requests) == 1
+    assert PASSWORD not in camera.requests[0].headers["authorization"]
+
+
+async def test_set_tracking_sends_strings_and_only_the_fields_given() -> None:
+    camera = FakeCamera()
+    client = api(camera)
+    try:
+        await client.set_tracking(enable=True)
+        await client.set_tracking(enable=False, mode="zone")
+        await client.set_tracking(mode="tracking")
+    finally:
+        await client.close()
+    assert [json.loads(r.content) for r in camera.requests] == [
+        {"enable": "on"},
+        {"enable": "off", "mode": "zone"},
+        {"mode": "tracking"},
+    ]
+    assert all(r.url.path == "/api/v1/ai/param" and r.method == "POST" for r in camera.requests)
+
+
+async def test_set_tracking_refuses_an_unknown_mode_or_nothing_to_set() -> None:
+    camera = FakeCamera()
+    client = api(camera)
+    try:
+        with pytest.raises(RestError, match="mode must be one of"):
+            await client.set_tracking(mode="presenter")
+        with pytest.raises(RestError, match="needs enable"):
+            await client.set_tracking()
+    finally:
+        await client.close()
+    assert camera.requests == []
+
+
+async def test_get_position() -> None:
+    reply = {"currentPanPosition": -36, "currentTiltPosition": 25, "currentZoomPosition": 1200}
+    camera = FakeCamera({("GET", "/api/v1/movement/current-position"): (200, reply)})
+    client = api(camera)
+    try:
+        position = await client.get_position()
+    finally:
+        await client.close()
+    assert position == Position(-36, 25, 1200)
+    assert str(position) == "pan -36 tilt 25 zoom 1200"
+
+
+async def test_position_with_missing_fields_is_an_error() -> None:
+    camera = FakeCamera({("GET", "/api/v1/movement/current-position"): (200, {"currentPanPosition": 1})})
+    client = api(camera)
+    try:
+        with pytest.raises(RestError, match="unexpected reply"):
+            await client.get_position()
+    finally:
+        await client.close()
+
+
+async def test_preset_numbers_go_as_strings_and_are_range_checked() -> None:
+    camera = FakeCamera()
+    client = api(camera)
+    try:
+        await client.recall_preset(3)
+        await client.save_preset(254)
+        for bad in (-1, 255):
+            with pytest.raises(RestError, match="0-254"):
+                await client.recall_preset(bad)
+    finally:
+        await client.close()
+    assert [(r.url.path, json.loads(r.content)) for r in camera.requests] == [
+        ("/api/v1/presets/recall", {"presetNumber": "3"}),
+        ("/api/v1/presets/save", {"presetNumber": "254"}),
+    ]
+
+
+async def test_refused_sign_in_is_named_without_the_login() -> None:
+    def always_401(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(401, headers={"www-authenticate": CHALLENGE})
+
+    client = Ec20Rest.open(FAKE_IP, USER, PASSWORD, 1.0, transport=httpx.MockTransport(always_401))
+    try:
+        with pytest.raises(RestError) as info:
+            await client.get_ai_param()
+    finally:
+        await client.close()
+    text = str(info.value)
+    assert "sign-in refused" in text
+    assert PASSWORD not in text and FAKE_IP not in text
+
+
+async def test_timeout_and_http_errors_become_rest_errors() -> None:
+    def slow(request: httpx.Request) -> httpx.Response:
+        raise httpx.ReadTimeout("slow", request=request)
+
+    client = Ec20Rest.open(FAKE_IP, USER, PASSWORD, 1.0, transport=httpx.MockTransport(slow))
+    try:
+        with pytest.raises(RestError, match="no reply before the timeout"):
+            await client.get_position()
+    finally:
+        await client.close()
+    camera = FakeCamera({("GET", "/api/v1/ai/param"): (500, None)})
+    client = api(camera)
+    try:
+        with pytest.raises(RestError, match="HTTP 500"):
+            await client.get_ai_param()
+    finally:
+        await client.close()
+
+
+# The CLI. `Ec20Rest.open` is swapped for one that talks to a FakeCamera, so nothing touches a network.
+
+
+REAL_OPEN = Ec20Rest.open
+
+
+def use_camera(monkeypatch: pytest.MonkeyPatch, camera: FakeCamera) -> None:
+    def fake_open(ip: str, user: str, password: str, timeout_s: float, transport: object = None) -> Ec20Rest:
+        assert (ip, user, password) == (FAKE_IP, USER, PASSWORD)
+        return REAL_OPEN(ip, user, password, timeout_s, transport=httpx.MockTransport(camera))
+
+    monkeypatch.setattr(cli.Ec20Rest, "open", staticmethod(fake_open))
+
+
+def set_login(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("EC20_STEER_USER", USER)
+    monkeypatch.setenv("EC20_STEER_PASSWORD", PASSWORD)
+
+
+def test_tracking_status_prints_what_the_camera_reports(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    set_login(monkeypatch)
+    camera = FakeCamera({("GET", "/api/v1/ai/param"): (200, {"enable": "off", "mode": "zone"})})
+    use_camera(monkeypatch, camera)
+    assert cli.main(["--ip", FAKE_IP, "tracking", "status"]) == 0
+    out = capsys.readouterr().out
+    assert "enable: off" in out and "mode: zone" in out
+    assert [r.method for r in camera.requests] == ["GET"]
+
+
+def test_tracking_on_with_mode_writes_then_reads_back(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    set_login(monkeypatch)
+    camera = FakeCamera({("GET", "/api/v1/ai/param"): (200, {"enable": "on", "mode": "zone"})})
+    use_camera(monkeypatch, camera)
+    assert cli.main(["--ip", FAKE_IP, "tracking", "on", "--mode", "zone"]) == 0
+    assert [r.method for r in camera.requests] == ["POST", "GET"]
+    assert json.loads(camera.requests[0].content) == {"enable": "on", "mode": "zone"}
+    assert "enable: on" in capsys.readouterr().out
+
+
+def test_rest_position_prints_pan_tilt_zoom(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    set_login(monkeypatch)
+    reply = {"currentPanPosition": 5, "currentTiltPosition": -6, "currentZoomPosition": 7}
+    use_camera(monkeypatch, FakeCamera({("GET", "/api/v1/movement/current-position"): (200, reply)}))
+    assert cli.main(["--ip", FAKE_IP, "rest-position"]) == 0
+    assert capsys.readouterr().out.strip() == "pan 5 tilt -6 zoom 7"
+
+
+@pytest.mark.parametrize("missing", ["EC20_STEER_USER", "EC20_STEER_PASSWORD"])
+def test_no_login_exits_2_and_names_the_variables(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], missing: str
+) -> None:
+    set_login(monkeypatch)
+    monkeypatch.setenv(missing, "")
+    assert cli.main(["--ip", FAKE_IP, "rest-position"]) == 2
+    assert "EC20_STEER_USER and EC20_STEER_PASSWORD" in capsys.readouterr().err
+
+
+def test_rest_failure_exits_1_without_the_password(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    set_login(monkeypatch)
+    use_camera(monkeypatch, FakeCamera({("GET", "/api/v1/ai/param"): (500, None)}))
+    assert cli.main(["--ip", FAKE_IP, "tracking", "status"]) == 1
+    assert PASSWORD not in capsys.readouterr().err
+
+
+def test_dry_run_sends_nothing(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    set_login(monkeypatch)
+    monkeypatch.setattr(cli.Ec20Rest, "open", staticmethod(lambda *a, **k: pytest.fail("contacted a camera")))
+    assert cli.main(["--dry-run", "tracking", "off"]) == 0
+    assert "dry run" in capsys.readouterr().out
