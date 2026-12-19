@@ -4,8 +4,10 @@ The ATND1061 needs no bridge. Its camera linking can send a VISCA over IP preset
 `ec20-steer run` isn't in the path. This page says how to set it up and how to check it. Nothing here has been
 run: no ATND1061 has been on the bench.
 
-Source for "Documented": Audio-Technica's Digital Microphone Manager user manual and its online help pages for the
-ATND1061 camera settings and camera linking, read on 2026-12-19. Source for "Reported": earlier research into
+Source for "Documented": Audio-Technica's Digital Microphone Manager User Manual
+(docs.audio-technica.com/all/DigitalMicrophoneManager-UM-EN.pdf) and the matching online help pages, "Camera" and
+"Using the camera linking function" (audio-technica.co.jp, Digital Microphone Manager, ATND1061), read on
+2026-12-19. Neither shows a manual version number. Source for "Reported": earlier research into
 Audio-Technica's firmware release notes and troubleshooting pages, not re-read for this page.
 
 ## Documented in Audio-Technica's manual
@@ -22,6 +24,24 @@ Audio-Technica's firmware release notes and troubleshooting pages, not re-read f
 - The EC20 is not on the list of cameras with confirmed compatibility. That list is dated August 2024 and
   Audio-Technica says to check its website for the latest. Whether the EC20 accepts these recalls is what T4
   tests.
+
+## Documented in the IP control specification
+
+Source: Audio-Technica's ATND1061LK and ATND1061DAN IP Control Specifications, document version 9.0
+(2025-09-30), read on 2026-12-19. It is a separate path from camera linking, and nothing in this repo uses it yet.
+
+- Camera linking settings can be read and written over TCP, default port 17300. These are the camera device
+  (address, port, protocol), the camera presets (a home preset and one preset, 1 to 100, for each of 15 camera area
+  groups), and the camera control times: time to recall from 500 to 10000 ms, and time to go back home from 500 to
+  100000 ms.
+- A Talker Position Notification goes out by UDP multicast, default group 239.0.0.100 and port 17000, every 100 ms
+  by default. It is off when the camera control notification setting in the network settings is off. It carries
+  whether someone is speaking, the beam channel (1 to 6), an elevation angle (0 to 90), a rotation angle (0 to
+  360), and the camera area number (0 for none, 1 to 15).
+- Camera linking can be paused with a command (`s_camera_stop`).
+- The notification gives angles and an area number, not X, Y and Z. A bridge source for this array would be a
+  sector source, like the Sennheiser one.
+- Up to five hosts can hold a TCP connection at once.
 
 ## Reported from earlier research
 

@@ -4,7 +4,9 @@ What `sources/sennheiser.py` relies on, where each fact comes from, and what nob
 
 Source for everything under "Documented": Sennheiser's TI 1245 Sound Control Protocol developer's guide for the
 TeamConnect Ceiling 2, version 1.8.0, and the TeamConnect Ceiling 2 specification, version 4.4. Read again on
-2026-12-19. Nothing here has run against an array.
+2026-12-19. The SSCv1 and SSCv2 bullet below comes from a third document, Sennheiser's "3rd Party API" instruction
+manual dated 12/2026 (docs.cloud.sennheiser.com, `api-docs_instruction_manual_12_2026_en.pdf`), of which only the
+search excerpt was read. Nothing here has run against an array.
 
 ## Documented in Sennheiser's guide
 
