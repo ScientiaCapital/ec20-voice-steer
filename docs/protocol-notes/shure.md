@@ -3,8 +3,10 @@
 What `sources/shure.py` relies on, where each fact comes from, and what nobody has checked yet.
 
 Source for everything under "Documented": Shure's MXA920 Command Strings, version 0.5 (2023-C), sections "Using a
-third-party control system" and "Talker position". The MXA925 document was not read. Shure's MXA925 pages need a
-browser, and the copy on hand was the MXA920 one. Nothing here has run against an array.
+third-party control system" and "Talker position". Checked again on 2026-12-19 against Shure's published MXA925
+command strings page (shure.com/en-US/docs/commandstrings/mxa925, listed by Shure as updated 2026-10-06) and its
+MXA920 page. The MXA925 page has the same Talker Position section, with the same commands, value ranges and
+example line. Nothing here has run against an array.
 
 ## Documented (MXA920 command strings, version 0.5)
 
@@ -30,21 +32,29 @@ browser, and the copy on hand was the MXA920 one. Nothing here has run against a
 - Shure's tips for camera systems: talkers up to 16 ft (4.9 m) from the array, about 10 ft (3 m) for framing one
   talker, and no more than 90 degrees off-axis.
 
+## Documented on the MXA925 page (checked 2026-12-19)
+
+- Round arrays report positions slightly less accurately than square ones, and may report less often when the
+  talker is far away. Shure's advice: keep talkers within 16 ft (4.9 m) and make sure the ceiling height matches
+  what is entered in Designer.
+- A `TALKER_POSITION_SENSITIVITY` command raises the number of reports. Shure says it may have other unintended
+  effects and to test thoroughly. It is listed on the MXA925 page. It was not in version 0.5 of the MXA920
+  command strings. The adapter doesn't send it. Whether the MXA925 firmware on a given site has it is a check for
+  that site.
+- The talker position commands work with automatic coverage on or off.
+
 ## Reported, not re-read here
 
-These came from earlier research into Shure's MXA920 user guide. They are not in the command strings document, and
-they were not checked for this note.
+This came from earlier research into Shure's MXA920 user guide. It is not on the command strings pages, and it
+was not checked for this note.
 
 - Designer's "Optimize tracking" groups up to four arrays of the same model, and only the reporter array sends
   talker positions for the group. The adapter would connect to the reporter only.
-- Round arrays report positions slightly less accurately than square ones.
-- The ceiling height entered in Designer must be correct.
-- A `TALKER_POSITION_SENSITIVITY` command. It isn't in version 0.5 of the MXA920 command strings. The adapter
-  doesn't send it.
 
 ## Unverified
 
-- Whether the MXA925 uses the same commands, field order, and ranges as the MXA920.
+- Whether a given MXA925 firmware reports exactly what the published page describes. The page is a document, not a
+  run.
 - The axis orientation on a real array. The `frame` in the config file (rotation and flips) absorbs a difference
   without a code change.
 - Whether an array accepts more than one connection at a time.
