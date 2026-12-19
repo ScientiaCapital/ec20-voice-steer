@@ -42,48 +42,42 @@ whether the existing VISCA preset path is enough without firmware work.
 - Is Dante audio embedded in the EC20's HDMI and SDI outputs, or only in its network streams? (T5 step 4)
 - What does the array send exactly, and does its own hold or dwell setting replace the router's debounce? (T4)
 
-## Where to pick up (November 5, 2026)
-State: PR #1 brought the repo to the roomsync standard. The code, the tests and the docs are in place. Nothing has
-run against real hardware yet. Tim is setting up a Pearl Mini and an EC20 at home as the first bench. The bench team
-in `.claude/agents/` (runner, fact-checker, Edge observer, scribe, rules reviewer) is how a Claude Code session runs
-each test; the "Bench team" section of `CLAUDE.md` says how to start it.
-
-Start here, in order:
-1. Bench setup. Put the EC20, the Pearl Mini and a laptop on one network you control. Note the EC20 firmware
-   version from its web interface. Copy `.env.example` to `.env` and set `EC20_STEER_IP`. Never commit the address.
-2. T1 in `docs/test-plan.md`. Start with `uv run ec20-steer version`, then save and recall two presets, then step 6
-   with auto tracking on. Write results in the test plan without addresses or room names.
-3. T2, including the back and forth rows. Decide whether a debounced zone should be dropped (today) or recalled
-   when the debounce ends, and open an issue if it should change.
-4. T3. Add the EC20 to the Pearl Mini as an RTSP or NDI|HX source, record a 60-second run of T2, and share the clip
-   from Epiphan Edge.
-5. T5 needs a Dante source and a Pearl Nano. T4 needs a real ceiling array. Both wait on hardware.
-
-## Where to pick up (next sprint, written December 1, 2026)
-State: the position bridge is on main (PRs #15 to #22). Four follow-up PRs are open as drafts and stacked: capture,
-replay and the live view; the Shure guards; per-region dwell and priority; and T7 with the site run sheet.
-Everything is tested without a network, against mock arrays. Nothing has run against a real EC20 or a real array.
+## Where to pick up (December 19, 2026)
+State: the position bridge and its follow-ups are all on main (PRs #15 to #27). Everything is tested without a
+network, against mock arrays. Nothing has run against a real EC20 or a real array. The bench needs a Pearl Mini and
+an EC20 on one network you control, and the bench team in `.claude/agents/` runs each test (see `CLAUDE.md`).
 
 What a lecture room asked for is a correction, not a replacement: when the camera's own tracking ends up on the
 wrong person, something has to put it back on the presenter without a human. The bridge today recalls a preset
 when the talker changes region. It doesn't yet notice a camera that has drifted while the talker stays put.
 
+Epiphan's EC20 REST API spec (the Swagger page for the EC20) arrived on December 19, 2026. It lists, with HTTP
+Digest sign-in and string values in the JSON bodies: tracking on and off and the tracking mode (`POST /ai/param`),
+a pan, tilt and zoom read (`GET /movement/current-position`), and preset recall and save (`POST /presets/recall`
+and `/presets/save`). It is not a kb.epiphan.com page, so every row is a bench test until a run confirms it. Its
+examples disagree on some values (the mode name, the tracking start position, the start area letter), so read
+`GET /ai/param` on the bench camera before writing to it. It doesn't say what a recall does while tracking is on.
+
 Start here, in order:
-1. Review and merge the four follow-up PRs from the bottom. Retarget each to main as the one below it merges.
-2. Bench, on the EC20 named in the session: T6 steps 1, 2 and 5, then T7 steps 9 to 13. Results go in
-   `docs/test-plan.md` and `docs/ec20-visca-findings.md`. T7 steps 10 and 11 decide whether a recall is enough to
-   correct tracking, and step 13 decides whether the bridge can tell that the camera has drifted.
-3. If the bench says yes, build the drift check: read the camera's position, compare it with where the talker is,
-   and recall only when they disagree.
-4. Shure: the MXA925 command strings page was read on December 19, 2026 and `docs/protocol-notes/shure.md` now
-   matches it for the talker position commands. Still needed: time on a real MXA array, or a capture from one,
-   before the first site visit.
-5. An ATND1061 needs no bridge. If one arrives, run the checklist in `docs/atnd1061-recipe.md`.
-6. Bring the hard rules in `AGENTS.md` and the "Now" paragraph in `CLAUDE.md` up to date with the stack. They
-   still describe the repo before it. The maintainer approves the wording.
-7. Still blocked on outside input: the Nureva sign-in details, real NOTIFY lines for the Yamaha parser, and
-   Epiphan's REST definition for switching tracking from software. The EC20 Crestron module's help pages list
-   tracking on, off, toggle and mode inputs (kb: ec20/8-tracking) but not what they send, so ask Epiphan.
+1. Bench setup. Put the EC20, the Pearl Mini and a laptop on one network you control. Note the EC20 firmware
+   version. Copy `.env.example` to `.env` and set `EC20_STEER_IP`. Never commit the address. Name the bench camera
+   and the sandbox Edge team out loud in the session.
+2. T1 and T2, then T6 steps 1 to 13, in `docs/test-plan.md`. Results go there and in
+   `docs/ec20-visca-findings.md`, with no addresses or room names.
+3. T3 with the Pearl Mini as the source check.
+4. T7, all 13 steps. Steps 10 and 11 decide whether a recall is enough to correct tracking, and step 13 decides
+   whether the bridge can tell that the camera has drifted.
+5. Build the REST client (`rest.py`, with the sign-in in `.env`), the `tracking` and `rest-position` commands, and
+   the T8 rows for them. If the bench says a recall corrects tracking, build the drift check: read the camera's
+   position, compare it with where the talker is, and recall only when they disagree.
+6. T4 needs a real ceiling array and T5 needs a Dante source and a Pearl Nano. Both wait on hardware. Shure: the
+   MXA925 command strings page was read on December 19, 2026 and `docs/protocol-notes/shure.md` matches it for the
+   talker position commands. Still needed: time on a real MXA array, or a capture from one, before the first site
+   visit. An ATND1061 needs no bridge. If one arrives, run the checklist in `docs/atnd1061-recipe.md`.
+7. Bring the hard rules in `AGENTS.md` and the "Now" paragraph in `CLAUDE.md` up to date with the stack. The
+   maintainer approves the wording.
+8. Still blocked on outside input: the Nureva sign-in details and real NOTIFY lines for the Yamaha parser. Ask
+   Epiphan whether the REST spec is final, and what the EC20 does with a recall while tracking is on.
 
 Before starting, read `AGENTS.md`. The short version: only the bench EC20 moves, every EC20 fact is cited from
 kb.epiphan.com, and no customer names or camera addresses go in the repo.
