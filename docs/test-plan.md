@@ -65,10 +65,13 @@ Bench Dante source: the ceiling array if one is available, or any Dante mic, mix
 | 1 | Activate the EC20 Dante license, route the Dante source to the EC20 in Dante Controller, set Input Type to Dante | The audio meter in the EC20 web interface moves when someone talks | |
 | 2 | Add the EC20 to Pearl Nano as an RTSP source | Video and Dante audio arrive together, and the Pearl Nano audio meter moves | Documented path |
 | 3 | Repeat with SRT instead of RTSP | Same as step 2 | Note any difference in delay |
-| 4 | Connect EC20 HDMI or SDI to Pearl Nano instead | Unknown. The docs don't say whether Dante audio is embedded in the EC20's HDMI or SDI output | Answer this one on the bench |
+| 4 | Connect EC20 HDMI to Pearl Nano instead, with the Dante source talking | Unknown in the docs. A first informal try reported that the Dante audio arrived over HDMI. Repeat it and confirm the Pearl Nano audio meter moves | Write down the EC20 and Pearl Nano firmware and the date |
+| 4a | Repeat step 4 with the EC20 SDI output | The docs don't say whether SDI carries it either | |
+| 4b | With step 4 working, change the EC20 Input Type to Line In, then back to Dante | The audio follows the setting, so the meter proves which source it is hearing | Rules out the built-in microphones |
 | 5 | Stream from Pearl Nano to a test endpoint and record locally | The stream and the recording carry the Dante audio | |
 | 6 | Run T2 at the same time, with the array steering the camera | Shots change on each zone event and the audio stays continuous | Watch lip sync and note it, but don't claim it in docs |
 | 7 | Watch the Pearl Nano in Epiphan Edge | The device and its recording show in Edge | |
+| 8 | If the array can send more than two channels, note how many it sends and how they reach the EC20 | The EC20 takes one stereo pair of Dante audio, so an array with more channels needs its own mix or a mixer in front | Record what the array's output setting was |
 
 ## T6: What the EC20 does with each VISCA message
 
@@ -189,7 +192,7 @@ Fill this in from the rows above and from T6 steps 14 to 16.
 - How long from the packet to a settled camera on a preset recall?
 - What happens when auto tracking and a preset recall collide (T1 step 6)?
 - How does the array's own hold or dwell setting compare with the router's debounce in the back and forth rows?
-- Is Dante audio embedded in the EC20's HDMI and SDI outputs, or only in its network streams (T5 step 4)?
+- Is Dante audio embedded in the EC20's HDMI and SDI outputs, or only in its network streams (T5 steps 4 and 4a)? One informal try said HDMI carries it. Confirm and record firmware.
 - Does the EC20 accept VISCA with no VISCA over IP header on UDP 52381 (T6 steps 2 and 3)?
 - Which preset numbers does VISCA accept, and do they start at 0 or 1 (T6 steps 10 to 13)?
 - What does the EC20 do when a second recall arrives before the first move ends (T6 step 17)?
