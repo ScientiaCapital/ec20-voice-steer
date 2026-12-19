@@ -26,15 +26,30 @@ Ask the site's AV team for these in advance:
 - A network port on the same network as the array and the camera
 - Whether anything else connects to the array's command port, such as a control system
 
-Bring a laptop with this repository set up, and a copy of the bench results.
+Send these questions at least three weeks before the visit, so a blocked port or a separate network doesn't
+surface in the room. Ask in particular whether the laptop can reach the array's command port from the network
+port it will use, and whether the array's talker position rate is already set by another system.
+
+Bring a laptop with this repository set up, and a copy of the bench results. Also bring:
+
+- A USB-C to Ethernet adapter, a small switch, and two patch leads, in case the laptop can't join the array's
+  network directly
+- The EC20's remote
+- A written list of the site camera's saved presets and its tracking settings, made before anything is changed
+- A printed copy of this page
 
 ## In the room
 
-1. Write down what is there before changing anything: the camera's saved presets and its tracking settings.
+1. Name the site camera out loud before anything is sent to it. Write down what is there before changing
+   anything: the camera's saved presets and its tracking settings. The talker position rate is one setting for
+   the whole array. Whether it survives a power cycle isn't documented, so check it at the bench.
    If the array is already reporting talker positions, `ec20-steer` leaves its rate alone. If not, it turns
-   reporting on and off again when it stops. It prints which of the two it did. Write that line down.
+   reporting on and off again when it stops. It prints which of the two it did. Write that line down. If the
+   connection drops, or the bridge stops without a clean exit, the old rate is not written back until a later
+   clean stop. Set it back by hand, to the value you wrote down.
 2. Put the two addresses in `.env`. Check the camera with `uv run ec20-steer version`.
-3. Save the camera presets: one per spot, and one wide shot. Use preset numbers the site agrees to give up.
+3. Save the camera presets: one per spot, and one wide shot. `save` overwrites a preset with no undo, so use only
+   preset numbers the site agrees to give up, and only after the existing presets are written down.
 4. Copy `config.example.yaml` to `config.yaml`. Set `source.type: shure` and a first guess at `source.frame` from
    the floor plan.
 5. Record the whole session. Add `--capture captures/visit.capture.jsonl` to every `watch` and `run` command
@@ -57,6 +72,9 @@ Bring a laptop with this repository set up, and a copy of the bench results.
 
 - The array reports nothing: check its coverage, that talker position reporting isn't blocked by another
   controller, and the address. The capture file shows whether anything arrived.
+- The laptop can't reach the array: don't move the laptop to another network on your own. Ask the site's AV team
+  for a port on the array's network, or use the switch you brought. If neither works, stop voice steering and go
+  to the fallback below.
 - The camera ignores recalls: check tracking, then the preset numbers.
 - The fallback is the EC20's own Zone tracking, set up as in T7: zones on the lectern and the board, and none
   over the seats. It needs nothing from this repository.

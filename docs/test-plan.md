@@ -42,7 +42,8 @@ Check the array against the laptop first, so nothing moves until its packets loo
 |---|---|---|
 | Run `uv run ec20-steer listen --bind` with the laptop's bench network address (it binds 127.0.0.1 without one) and point the array's camera control target at that address, port 52381 | Each zone event shows up as a decoded packet | |
 | Talk in zone 1, then zone 2 | `preset recall` lines carry the label `same bytes as ec20-steer` | |
-| Read the preset numbers | Note which byte the array's preset 1 sends, `01` or `00`. Then check on the camera, in the next part of T4, which EC20 preset that byte recalls | |
+| Read the preset numbers | Note which byte the array's preset 1 sends. Audio-Technica's manual says the byte is the preset number minus 1, so `00`. Then check on the camera, in the next part of T4, which EC20 preset that byte recalls | |
+| Set Talk To Recall Preset and the Silent Setting in Digital Microphone Manager, then talk briefly and stay quiet | Note whether a short utterance is held back by the array, and whether a quiet room sends a home recall. Compare with the router's debounce and home in the back and forth rows | |
 | Watch for `!` lines | No missing header, no unrecognized message, and no sequence jumps. Note any that appear. Whether the EC20 accepts them is checked on the camera next | |
 | Leave the room quiet | Note what the array sends, if anything, for a home or default shot | |
 | Run `listen --no-reply` | Note whether the array waits for, retries without, or ignores the camera's replies | |
@@ -64,10 +65,13 @@ Bench Dante source: the ceiling array if one is available, or any Dante mic, mix
 | 1 | Activate the EC20 Dante license, route the Dante source to the EC20 in Dante Controller, set Input Type to Dante | The audio meter in the EC20 web interface moves when someone talks | |
 | 2 | Add the EC20 to Pearl Nano as an RTSP source | Video and Dante audio arrive together, and the Pearl Nano audio meter moves | Documented path |
 | 3 | Repeat with SRT instead of RTSP | Same as step 2 | Note any difference in delay |
-| 4 | Connect EC20 HDMI or SDI to Pearl Nano instead | Unknown. The docs don't say whether Dante audio is embedded in the EC20's HDMI or SDI output | Answer this one on the bench |
+| 4 | Connect EC20 HDMI to Pearl Nano instead, with the Dante source talking | Unknown in the docs. A first informal try reported that the Dante audio arrived over HDMI. Repeat it and confirm the Pearl Nano audio meter moves | Write down the EC20 and Pearl Nano firmware and the date |
+| 4a | Repeat step 4 with the EC20 SDI output | The docs don't say whether SDI carries it either | |
+| 4b | With step 4 working, change the EC20 Input Type to Line In, then back to Dante | The audio follows the setting, so the meter proves which source it is hearing | Rules out the built-in microphones |
 | 5 | Stream from Pearl Nano to a test endpoint and record locally | The stream and the recording carry the Dante audio | |
 | 6 | Run T2 at the same time, with the array steering the camera | Shots change on each zone event and the audio stays continuous | Watch lip sync and note it, but don't claim it in docs |
 | 7 | Watch the Pearl Nano in Epiphan Edge | The device and its recording show in Edge | |
+| 8 | Route the array's single mixed output to the EC20 in Dante Controller: for a Shure MXA array the automix output, for an ATND1061DAN set Dante Tx#6 to Automix and use CH6/AutoMix, for a Sennheiser TeamConnect Ceiling 2 the output that carries the room mix | Expected, not yet confirmed: the EC20 meter moves, with no mixer in between. Note whether one channel fills both sides of the stereo pair | Sources: Shure MXA925 guide (Dante channels), ATND1061 user manual v9 (Dante channel list), TeamConnect Ceiling 2 firmware 1.6.4 release notes. The Sennheiser channel assignment isn't read yet |
 
 ## T6: What the EC20 does with each VISCA message
 
@@ -180,7 +184,7 @@ Fill this in from the rows above and from T6 steps 14 to 16.
 | Both | Zone tracking at the front, voice recalls for the seats | A recall holds while Zone tracking is on, and Zone tracking takes the shot back (steps 5 and 7) | |
 | Tracking, corrected by voice | Presenter tracking, with a voice recall when it is on the wrong person | A recall moves the camera and tracking then follows the person in the recalled shot (steps 10 and 11) | |
 
-`ec20-steer` can't turn tracking on or off. The documented controls are the web interface and the remote. If a recall only holds with tracking off, the combined setup needs a way to switch tracking from software, and no Epiphan page read for this plan documents one.
+`ec20-steer` can't turn tracking on or off. The documented controls are the web interface and the remote. If a recall only holds with tracking off, the combined setup needs a way to switch tracking from software. The help pages for Epiphan's certified Crestron module list tracking on, off and toggle inputs and a tracking mode input (1 for Presenter, 2 for Zone) (kb: ec20/8-tracking). They don't say what the module sends to the camera, so no Epiphan page read for this plan documents a way to do it from this repository. Ask Epiphan for the EC20 REST definition.
 
 ## Open questions to log
 
@@ -188,7 +192,7 @@ Fill this in from the rows above and from T6 steps 14 to 16.
 - How long from the packet to a settled camera on a preset recall?
 - What happens when auto tracking and a preset recall collide (T1 step 6)?
 - How does the array's own hold or dwell setting compare with the router's debounce in the back and forth rows?
-- Is Dante audio embedded in the EC20's HDMI and SDI outputs, or only in its network streams (T5 step 4)?
+- Is Dante audio embedded in the EC20's HDMI and SDI outputs, or only in its network streams (T5 steps 4 and 4a)? One informal try said HDMI carries it. Confirm and record firmware.
 - Does the EC20 accept VISCA with no VISCA over IP header on UDP 52381 (T6 steps 2 and 3)?
 - Which preset numbers does VISCA accept, and do they start at 0 or 1 (T6 steps 10 to 13)?
 - What does the EC20 do when a second recall arrives before the first move ends (T6 step 17)?
