@@ -6,7 +6,8 @@ Source for everything under "Documented": Shure's MXA920 Command Strings, versio
 third-party control system" and "Talker position". Checked again on 2026-12-19 against Shure's published MXA925
 command strings page (shure.com/en-US/docs/commandstrings/mxa925, listed by Shure as updated 2026-10-06) and its
 MXA920 page. The MXA925 page has the same Talker Position section, with the same commands, value ranges and
-example line. Nothing here has run against an array.
+example line. The MXA925 page shows no version number, so it can't be compared with the MXA920 document's version
+0.5. Nothing here has run against an array.
 
 ## Documented (MXA920 command strings, version 0.5)
 
@@ -37,8 +38,8 @@ example line. Nothing here has run against an array.
 - Round arrays report positions slightly less accurately than square ones, and may report less often when the
   talker is far away. Shure's advice: keep talkers within 16 ft (4.9 m) and make sure the ceiling height matches
   what is entered in Designer.
-- A `TALKER_POSITION_SENSITIVITY` command raises the number of reports. Shure says it may have other unintended
-  effects and to test thoroughly. It is listed on the MXA925 page. It was not in version 0.5 of the MXA920
+- Shure describes a `TALKER_POSITION_SENSITIVITY` command as raising the number of reports. Shure says it may have
+  other unintended effects and to test thoroughly. What it does on a real array is a bench question. It is listed on the MXA925 page. It was not in version 0.5 of the MXA920
   command strings. The adapter doesn't send it. Whether the MXA925 firmware on a given site has it is a check for
   that site.
 - The talker position commands work with automatic coverage on or off.

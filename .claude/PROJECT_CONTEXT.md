@@ -75,13 +75,15 @@ Start here, in order:
    correct tracking, and step 13 decides whether the bridge can tell that the camera has drifted.
 3. If the bench says yes, build the drift check: read the camera's position, compare it with where the talker is,
    and recall only when they disagree.
-4. Shure: read the MXA925 command strings document and check `docs/protocol-notes/shure.md` against it. Get time
-   on a real MXA array, or a capture from one, before the first site visit.
+4. Shure: the MXA925 command strings page was read on December 19, 2026 and `docs/protocol-notes/shure.md` now
+   matches it for the talker position commands. Still needed: time on a real MXA array, or a capture from one,
+   before the first site visit.
 5. An ATND1061 needs no bridge. If one arrives, run the checklist in `docs/atnd1061-recipe.md`.
 6. Bring the hard rules in `AGENTS.md` and the "Now" paragraph in `CLAUDE.md` up to date with the stack. They
    still describe the repo before it. The maintainer approves the wording.
 7. Still blocked on outside input: the Nureva sign-in details, real NOTIFY lines for the Yamaha parser, and
-   Epiphan's REST definition for switching tracking from software.
+   Epiphan's REST definition for switching tracking from software. The EC20 Crestron module's help pages list
+   tracking on, off, toggle and mode inputs (kb: ec20/8-tracking) but not what they send, so ask Epiphan.
 
 Before starting, read `AGENTS.md`. The short version: only the bench EC20 moves, every EC20 fact is cited from
 kb.epiphan.com, and no customer names or camera addresses go in the repo.

@@ -42,7 +42,8 @@ Check the array against the laptop first, so nothing moves until its packets loo
 |---|---|---|
 | Run `uv run ec20-steer listen --bind` with the laptop's bench network address (it binds 127.0.0.1 without one) and point the array's camera control target at that address, port 52381 | Each zone event shows up as a decoded packet | |
 | Talk in zone 1, then zone 2 | `preset recall` lines carry the label `same bytes as ec20-steer` | |
-| Read the preset numbers | Note which byte the array's preset 1 sends, `01` or `00`. Then check on the camera, in the next part of T4, which EC20 preset that byte recalls | |
+| Read the preset numbers | Note which byte the array's preset 1 sends. Audio-Technica's manual says the byte is the preset number minus 1, so `00`. Then check on the camera, in the next part of T4, which EC20 preset that byte recalls | |
+| Set Talk To Recall Preset and the Silent Setting in Digital Microphone Manager, then talk briefly and stay quiet | Note whether a short utterance is held back by the array, and whether a quiet room sends a home recall. Compare with the router's debounce and home in the back and forth rows | |
 | Watch for `!` lines | No missing header, no unrecognized message, and no sequence jumps. Note any that appear. Whether the EC20 accepts them is checked on the camera next | |
 | Leave the room quiet | Note what the array sends, if anything, for a home or default shot | |
 | Run `listen --no-reply` | Note whether the array waits for, retries without, or ignores the camera's replies | |
@@ -180,7 +181,7 @@ Fill this in from the rows above and from T6 steps 14 to 16.
 | Both | Zone tracking at the front, voice recalls for the seats | A recall holds while Zone tracking is on, and Zone tracking takes the shot back (steps 5 and 7) | |
 | Tracking, corrected by voice | Presenter tracking, with a voice recall when it is on the wrong person | A recall moves the camera and tracking then follows the person in the recalled shot (steps 10 and 11) | |
 
-`ec20-steer` can't turn tracking on or off. The documented controls are the web interface and the remote. If a recall only holds with tracking off, the combined setup needs a way to switch tracking from software, and no Epiphan page read for this plan documents one.
+`ec20-steer` can't turn tracking on or off. The documented controls are the web interface and the remote. If a recall only holds with tracking off, the combined setup needs a way to switch tracking from software. The help pages for Epiphan's certified Crestron module list tracking on, off and toggle inputs and a tracking mode input (1 for Presenter, 2 for Zone) (kb: ec20/8-tracking). They don't say what the module sends to the camera, so no Epiphan page read for this plan documents a way to do it from this repository. Ask Epiphan for the EC20 REST definition.
 
 ## Open questions to log
 

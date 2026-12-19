@@ -4,9 +4,9 @@ What `sources/sennheiser.py` relies on, where each fact comes from, and what nob
 
 Source for everything under "Documented": Sennheiser's TI 1245 Sound Control Protocol developer's guide for the
 TeamConnect Ceiling 2, version 1.8.0, and the TeamConnect Ceiling 2 specification, version 4.4. Read again on
-2026-12-19. The SSCv1 and SSCv2 bullet below comes from a third document, Sennheiser's "3rd Party API" instruction
-manual dated 12/2026 (docs.cloud.sennheiser.com, `api-docs_instruction_manual_12_2026_en.pdf`), of which only the
-search excerpt was read. Nothing here has run against an array.
+2026-12-19. The SSCv1 and SSCv2 item comes from a third document, Sennheiser's "3rd Party API" instruction manual
+dated 12/2026 (docs.cloud.sennheiser.com, `api-docs_instruction_manual_12_2026_en.pdf`), of which only the search
+excerpt was read. It has its own section below. Nothing here has run against an array.
 
 ## Documented in Sennheiser's guide
 
@@ -28,9 +28,13 @@ search excerpt was read. Nothing here has run against an array.
   "authorisation needed".
 - `/beam/orientation/offset` exists, so the reported azimuth depends on how the array's orientation is set. The
   offset options are 90, 180 and 270, with a default of 0.
-- A separate Sennheiser document for third-party developers (December 2026) describes two protocols: SSCv2, for
-  devices delivered with a password and with a higher security standard, and SSCv1. The adapter speaks v1. Which
-  protocol a given array uses depends on how it was delivered and set up.
+
+## Reported, from a search excerpt only
+
+- Sennheiser's "3rd Party API" manual (12/2026) describes two protocols: SSCv2, a new protocol with a high security
+  standard for devices delivered with a password, and SSCv1, the older one. The adapter speaks v1. Only the
+  excerpt was read, so which protocol a given array uses, and whether the TeamConnect Ceiling 2 is affected, is
+  unchecked.
 
 ## What the adapter does with it
 
