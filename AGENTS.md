@@ -23,10 +23,10 @@ uv run ec20-steer --help
 ## Hard rules
 
 1. **VISCA and REST go to a bench EC20 only.** Every `ec20-steer` command except `--help` and `listen` sends to one
-   camera (VISCA over UDP, or HTTP for `tracking` and `rest-position`) and can move it, overwrite a preset or switch
+   camera (VISCA over UDP, or HTTP for `tracking` and the `rest-*` commands) and can move it, overwrite a preset or switch
    its tracking. Run those commands only against a camera the maintainer named in
-   that session, never a camera in a room someone is using. `save` overwrites a preset with no undo. `listen` sends
-   nothing to a camera: it binds a local UDP port and replies only to whoever sent to it. Run it on the bench network.
+   that session, never a camera in a room someone is using. `save` and `rest-save` overwrite a preset with no undo. `listen`
+   sends nothing to a camera: it binds a local UDP port and replies only to whoever sent to it. Run it on the bench network.
 2. **Epiphan product facts come from the docs.** Use `kb_search` and `kb_fetch` or the Epiphan Knowledge connector,
    never memory, and cite the page id beside the claim. If a page doesn't cover it, it's a bench test or an open
    question in `docs/test-plan.md`. Third-party products (the Audio-Technica array, Dante) are cited the same way

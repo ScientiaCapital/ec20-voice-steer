@@ -1,8 +1,9 @@
 """Command line: `ec20-steer version | save N | recall N | home | position | moveto | probe-tcp | tracking |
-rest-position | route | run | watch | calibrate | capture | mock | listen`.
+rest-position | rest-recall N | rest-save N | route | run | watch | calibrate | capture | mock | listen`.
 
-`version`, `save`, `recall`, `home`, `position`, `moveto`, `probe-tcp`, `tracking`, `rest-position`, `route` and
-`run` send to one camera address (`tracking` and `rest-position` over its HTTP REST API, the rest over VISCA).
+`version`, `save`, `recall`, `home`, `position`, `moveto`, `probe-tcp`, `tracking`, `rest-position`, `rest-recall`,
+`rest-save`, `route` and `run` send to one camera address (the four `tracking` and `rest-*` commands over its HTTP
+REST API, the rest over VISCA).
 Use a bench EC20 only. `listen` plays the camera: it binds a local UDP port, decodes what a sender such
 as a ceiling array sends, and never contacts a camera. `mock` plays an array on a local TCP port and contacts
 nothing. `calibrate`, `capture` and `watch` read an array and contact no camera. With
@@ -79,6 +80,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="also set the tracking mode, using the spec's value names. Read `tracking status` first",
     )
     sub.add_parser("rest-position", help="read pan, tilt and zoom over the REST API")
+    for name, text in (
+        ("rest-save", "save the current position as preset N over the REST API. Overwrites it, with no undo"),
+        ("rest-recall", "move to preset N over the REST API"),
+    ):
+        p = sub.add_parser(name, help=text)
+        p.add_argument("preset", type=_preset, metavar="N")
     probe = sub.add_parser("probe-tcp", help="send the version inquiry over TCP and print what comes back")
     probe.add_argument("--tcp-port", type=int, default=5678, help="TCP port to try (default 5678)")
     route = sub.add_parser("route", help="play the mic array: keys 1-9 are zones, 0 is wide, q quits")
@@ -290,7 +297,7 @@ async def _capture(args: argparse.Namespace) -> int:
 
 
 async def _rest(ip: str, args: argparse.Namespace, timeout_s: float) -> int:
-    """`tracking` and `rest-position`: the camera's HTTP REST API, signed in with the login from `.env`."""
+    """`tracking` and the `rest-*` commands: the camera's HTTP REST API, signed in with the login from `.env`."""
     settings = load_settings()
     password = settings.password.get_secret_value() if settings.password else ""
     if not settings.user or not password:
@@ -300,6 +307,11 @@ async def _rest(ip: str, args: argparse.Namespace, timeout_s: float) -> int:
     try:
         if args.command == "rest-position":
             print(await api.get_position())
+            return 0
+        if args.command in ("rest-recall", "rest-save"):
+            started = time.monotonic()
+            await (api.recall_preset if args.command == "rest-recall" else api.save_preset)(args.preset)
+            print(f"{args.command} {args.preset}: HTTP 200  ({(time.monotonic() - started) * 1000:.0f} ms)")
             return 0
         if args.action == "status":
             if args.mode:
@@ -353,7 +365,7 @@ async def _main(args: argparse.Namespace) -> int:
     if args.command == "probe-tcp":
         print(f"tcp port {args.tcp_port}: {await probe_tcp(ip, args.tcp_port, timeout_s)}")
         return 0
-    if args.command in ("tracking", "rest-position"):
+    if args.command in ("tracking", "rest-position", "rest-recall", "rest-save"):
         return await _rest(ip, args, timeout_s)
     framing = Framing.RAW if args.raw else Framing.HEADER
     cam = await ViscaIP.open(ip, args.port or settings.port, timeout_s, framing)

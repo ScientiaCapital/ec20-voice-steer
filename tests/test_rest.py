@@ -221,3 +221,40 @@ def test_dry_run_sends_nothing(monkeypatch: pytest.MonkeyPatch, capsys: pytest.C
     monkeypatch.setattr(cli.Ec20Rest, "open", staticmethod(lambda *a, **k: pytest.fail("contacted a camera")))
     assert cli.main(["--dry-run", "tracking", "off"]) == 0
     assert "dry run" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("command", "path"), [("rest-recall", "/api/v1/presets/recall"), ("rest-save", "/api/v1/presets/save")]
+)
+def test_rest_preset_commands_post_the_number_as_a_string(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], command: str, path: str
+) -> None:
+    set_login(monkeypatch)
+    camera = FakeCamera()
+    use_camera(monkeypatch, camera)
+    assert cli.main(["--ip", FAKE_IP, command, "7"]) == 0
+    assert [(r.method, r.url.path, json.loads(r.content)) for r in camera.requests] == [
+        ("POST", path, {"presetNumber": "7"})
+    ]
+    assert f"{command} 7: HTTP 200" in capsys.readouterr().out
+
+
+def test_rest_preset_255_is_refused_before_anything_is_sent(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as info:
+        cli.main(["--ip", FAKE_IP, "rest-recall", "255"])
+    assert info.value.code == 2
+    assert "preset must be 0-254" in capsys.readouterr().err
+
+
+def test_rest_recall_failure_exits_1(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    set_login(monkeypatch)
+    use_camera(monkeypatch, FakeCamera({("POST", "/api/v1/presets/recall"): (500, None)}))
+    assert cli.main(["--ip", FAKE_IP, "rest-recall", "1"]) == 1
+    assert "HTTP 500" in capsys.readouterr().err
+
+
+def test_rest_save_dry_run_sends_nothing(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    set_login(monkeypatch)
+    monkeypatch.setattr(cli.Ec20Rest, "open", staticmethod(lambda *a, **k: pytest.fail("contacted a camera")))
+    assert cli.main(["--dry-run", "rest-save", "2"]) == 0
+    assert "dry run" in capsys.readouterr().out
