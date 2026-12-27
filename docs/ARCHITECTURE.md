@@ -13,7 +13,7 @@ or, for an array that sends VISCA itself:
                 ceiling array  ->  EC20
 ```
 
-`ec20-steer run` is a program on a small computer, not a box in the rack. An array that can send a camera command itself, such as the Audio-Technica ATND1061, needs no bridge at all ([recipe](atnd1061-recipe.md)).
+`ec20-steer run` is a program on a small computer, not a box in the rack. An array that can send a camera command itself, such as the Audio-Technica ATND1061, would need no bridge at all, if the EC20 accepts the recall it sends. That is T4, and the [recipe](atnd1061-recipe.md) has the checklist.
 
 ## The parts
 
@@ -50,26 +50,26 @@ What each array's documentation says, and what is unverified, is in [protocol-no
 
 ## The camera side
 
-`ec20-steer` talks to the EC20 two ways, both straight to the camera and both outside Epiphan Edge.
+`ec20-steer` talks to the EC20 over VISCA over IP and over the REST API, both straight to the camera and both outside Epiphan Edge. One bench command also probes a TCP port.
 
 | Interface | What `ec20-steer` uses it for | Source | State |
 |---|---|---|---|
-| VISCA over IP, port 52381 | `version`, `save`, `recall`, `home`, `position`, `moveto`, `route`, `run` | The port: kb ec20/ec20-network-settings. The messages: the Sony VISCA forms, which no Epiphan page lists | Bench test T1 and T6 |
+| VISCA over IP, port 52381 | `version`, `save`, `recall`, `home`, `position`, `moveto`, `route`, `run`, and the version inquiry in `doctor` | The port: kb ec20/ec20-network-settings. The messages: the Sony VISCA forms, which no Epiphan page lists | Bench test T1 and T6 |
 | TCP port 5678 | `probe-tcp` | The Port tab lists the port and doesn't say what it is for (kb: ec20/ec20-network-settings) | Bench test T6 step 19 |
 | HTTP REST API | `tracking`, `rest-position`, `rest-recall`, `rest-save`, and one read in `doctor` | Epiphan's published [EC20 REST API spec](https://epiphan-video.github.io/pearl_api_swagger_ui/?product=EC20), v1 | Bench test T8 |
 
 ### VISCA over IP packet format
 
-Each datagram is an 8-byte header and a VISCA message. The header is the payload type (`0x0100` command, `0x0110` inquiry, `0x0200` control), the payload length, and a sequence number, all big-endian. Preset recall for camera address 1 is `81 01 04 3F 02 pp FF`, and preset save is `81 01 04 3F 01 pp FF`. This is the Sony VISCA over IP framing. The Epiphan pages confirm the port and that VISCA over IP is supported. They don't name the transport or list the messages. `ec20-steer` uses UDP, and T1 and T6 check the framing on the bench. `--raw` sends the message with no header, which is a bench question of its own.
+Each datagram is an 8-byte header and a VISCA message. The header is the payload type (`0x0100` command, `0x0110` inquiry, `0x0200` control), the payload length, and a sequence number, all big-endian. Preset recall for camera address 1 is `81 01 04 3F 02 pp FF`, and preset save is `81 01 04 3F 01 pp FF`. This is the Sony VISCA over IP framing. The Epiphan pages confirm the port (ec20/ec20-network-settings) and that VISCA over IP is supported (ec20/ec20-technical-specifications). They don't name the transport or list the messages. `ec20-steer` uses UDP, and T1 and T6 check the framing on the bench. `--raw` sends the message with no header, which is a bench question of its own.
 
 ### REST API
 
-The spec lists a base path of `/api/v1`, sign-in with HTTP Digest using the camera's administrator login, and every value in a request body as a JSON string. The client uses four of its calls:
+The spec lists a base path of `/api/v1`, sign-in with HTTP Digest using the camera's administrator login, and every value in a request body as a JSON string. The client uses five of its calls:
 
 | Call | Command | What the spec gives |
 |---|---|---|
-| `GET /ai/param` | `tracking status`, `doctor` | The tracking settings: `enable`, `mode` and the Presenter and Zone start settings |
-| `POST /ai/param` | `tracking on`, `tracking off`, `--mode` | `enable` is `on` or `off`. `mode` is `tracking` or `zone` |
+| `GET /ai/param` | `tracking status`, `doctor`, and the read-back after `tracking on` and `tracking off` | The tracking settings: `enable`, `mode` and the Presenter and Zone start settings |
+| `POST /ai/param` | `tracking on`, `tracking off`, `--mode` | `enable` is `on` or `off`. `mode` is `tracking` or `zone`. Which value the camera reports for Presenter is T8 step 1 |
 | `GET /movement/current-position` | `rest-position` | Pan, tilt and zoom as integers. No units |
 | `POST /presets/recall`, `POST /presets/save` | `rest-recall N`, `rest-save N` | `presetNumber`, 0 to 254 |
 
@@ -77,11 +77,11 @@ The spec is published by Epiphan and is not a kb.epiphan.com page. Nothing in it
 
 ### The preflight
 
-`ec20-steer doctor` checks that the pieces can be reached, and changes nothing. It sends the camera the VISCA version inquiry. With a login set, it reads the tracking settings over REST. With an array address set, it opens a TCP connection to the array and closes it with nothing sent. Each line says `ok`, `FAIL` or `skip`, and the exit code is 1 if any check failed. Gate 2 needs it to pass on the bench before a site visit.
+`ec20-steer doctor` checks that the pieces can be reached, and changes nothing. It sends the camera the sequence reset that every VISCA over IP connection from `ec20-steer` starts with, then the VISCA version inquiry. Neither moves the camera or changes a setting. With a login set, it reads the tracking settings over REST. With an array address set, it opens a TCP connection to the array and closes it with nothing sent. Each line says `ok`, `FAIL` or `skip`, and the exit code is 1 if any check failed. Gate 2 needs it to pass on the bench before a site visit.
 
 ## The recording side
 
-Pearl Mini takes the EC20 in as a network source and records the shot changes, and Epiphan Edge shows the recording and shares the clip. Neither step is code in this repository: Python can't call Epiphan Edge, so that part is a step in a Claude session, and every Edge write asks a person first ([SECURITY.md](../SECURITY.md)).
+Pearl Mini takes SRT, RTSP and NDI|HX network video inputs (pearl-family/network-ip-video-inputs-and-ndi-support). The plan is that it takes the EC20 in as a network source and records the shot changes, and that Epiphan Edge shows the recording and shares the clip. That is T3, and it hasn't been run. Neither step is code in this repository: Python can't call the Epiphan MCP tools, so the Edge part is a step in a Claude session, and every Edge write asks a person first ([SECURITY.md](../SECURITY.md)).
 
 ## Verified in Epiphan's documentation
 
@@ -126,8 +126,8 @@ Nothing goes to an outside site before the Epiphan reviewers sign off. The [revi
 
 | Gate | In short |
 |---|---|
-| 0. Before any outside share | The reviewers have reviewed the repository, and CI is green on main |
+| 0. Before any outside share | The reviewers have reviewed the repository and read the site tester guide, and CI is green on main |
 | 1. Bench on Epiphan's own devices | T1, T2, T6 steps 1 to 13, T8 steps 1 to 5, and T7 are run, with results and firmware versions in the docs |
-| 2. Before a site visit | `ec20-steer doctor` passes on the bench, and the mock scenarios and a replayed capture behave |
-| 3. At the site | The camera and the sandbox are named out loud first, and every session is recorded with `--capture` |
+| 2. Before a site visit | `ec20-steer doctor` passes on the bench, the mock scenarios and a replayed capture behave, the site's answers to the tester guide's questions are in, and there is a written plan to put the camera and the array back as found |
+| 3. At the site | The camera and the sandbox are named out loud first, the site run sheet is followed, and every session is recorded with `--capture` |
 | 4. After the site | Findings go into the docs with no site name, and the reviewers decide whether to continue |
