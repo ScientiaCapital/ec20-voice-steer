@@ -1,12 +1,12 @@
-# Drift check: a design note
+# Drift check: A design note
 
 This is a design note, not a feature. Nothing on this page is built, and nothing on it should be built before the bench rows named below have results. It says how the bridge could notice that the camera has drifted away from the presenter, what it could do about it, and which bench results decide between the options.
 
 ## The gap
 
-`ec20-steer run` recalls a preset when the talker moves to a new region. After that it sends nothing until the talker changes region again. It never reads the camera.
+`ec20-steer run` recalls a preset when the engine decides the shot should change: the talker moves to a new region, the room goes quiet, or talkers trade between regions. While one talker stays in one region it sends nothing. It never reads the camera.
 
-A lecture room asked for a correction: the camera's own tracking ends up on the wrong person while the presenter keeps talking at the front. In that case the array still reports the talker in the same region, so the engine sees no change and the bridge does nothing. To correct the camera, the bridge has to learn that the camera is in the wrong place, or act without knowing.
+The failure reported from lecture rooms is this: the camera's own tracking ends up on the wrong person while the presenter keeps talking at the front. In that case the array still reports the talker in the same region, so the engine sees no change and the bridge does nothing. To correct the camera, the bridge has to learn that the camera is in the wrong place, or act without knowing.
 
 ## What is known and what isn't
 
@@ -24,11 +24,12 @@ Unknown until the bench runs:
 
 - Whether the failure can be reproduced at all (T7 step 9).
 - Whether a recall moves the camera while tracking is on, and what tracking does next (T6 steps 14 to 16, T7 steps 10 and 11, T8 step 13).
-- Whether the position reading differs between two shots and repeats for the same shot (T8 steps 3 and 4, T7 step 13 and T8 step 15 for the wrong-person case). The VISCA position inquiry is a second way to read it, if the camera answers it (T6 step 8).
+- Whether the REST position reading differs between two shots and repeats for the same shot (T8 step 3), whether it follows the camera (T8 step 4), and whether it differs when the camera is on the wrong person (T8 step 15).
+- Whether the camera answers the VISCA position inquiry at all (T6 step 8, T7 step 13). No row yet tests whether that reading repeats.
 
 ## What "drifted" means
 
-With Presenter tracking on, the camera is meant to leave the preset position: it follows the presenter as they walk. So "the camera isn't where the preset put it" is not drift.
+Presenter tracking can start from a saved preset (kb: ec20/ec20-auto-tracking-in-the-web-interface), and a camera that is tracking is expected to move away from where it started as the person moves. How far the reading changes while it tracks is a bench observation, not a documented figure. So "the camera isn't where the preset put it" can't be the test for drift.
 
 Drift is this: the array says the talker is in one region, and the camera is pointing somewhere that isn't that region. The check therefore compares the camera's reading with a window of readings for the region, not with one point. A region's window is the range of pan and tilt readings the camera reports while it frames that region. It has to be measured on the camera in the room, the same way a region's box is measured from the array by `calibrate`.
 
@@ -37,7 +38,7 @@ Drift is this: the array says the talker is in one region, and the camera is poi
 | Option | How it works | Needs | Risk |
 |---|---|---|---|
 | A. Read, compare, re-assert | Read the camera's position while one talker holds a region. If the reading stays outside that region's window, recall the region's preset again | A position reading that differs between shots and repeats. A recall that moves the camera while tracking is on | A window measured badly corrects a camera that was right |
-| B. Re-assert without reading | Recall the current region's preset again at intervals while its talker keeps talking | Only a recall that moves the camera while tracking is on | Every re-assert pulls a correctly tracked presenter back to the preset framing. It can't tell right from wrong |
+| B. Re-assert without reading | Recall the current region's preset again at intervals while its talker keeps talking | Only a recall that moves the camera while tracking is on | It can't tell right from wrong, so if a recall moves a tracking camera, every re-assert may pull a correctly tracked presenter back to the preset framing |
 | C. Switch tracking around the recall | Turn tracking off, recall, turn tracking on again, by REST | `POST /ai/param` working on the camera, and tracking picking up the person in the recalled shot afterward | More writes to the camera, and tracking may start on the wrong person again |
 
 Option A is the one to aim for, because it is the only one that acts when the camera is wrong and leaves it alone when it is right. Option B is the fallback if no position can be read. Option C is not an alternative to A or B. It is how the recall itself is made to hold, if a plain recall doesn't, and it combines with either.
@@ -46,22 +47,22 @@ Option A is the one to aim for, because it is the only one that acts when the ca
 
 | Bench result | What it means for the design |
 |---|---|
-| T7 step 9: the failure can't be reproduced | Stop. There is nothing to correct on this firmware, and the note is filed |
-| T7 steps 10 and 11, T8 step 13: a recall moves the camera and tracking then follows the person in the recalled shot | A plain recall is the correction. Build A if a position can be read, B if not |
+| T7 step 9: the failure can't be reproduced | Stop, as the test plan says, and file the note. That shows only that the bench couldn't reproduce it, so ask the room that reported it how it happens |
+| T7 steps 10 and 11: a recall moves the camera and tracking then follows the person in the recalled shot (T8 step 13 says whether a REST recall moves it too) | A plain recall is the correction. Build A if a position can be read, B if not |
 | T7 step 11: the camera goes back to the wrong person after the recall | A recall alone isn't enough. Try option C (T7 step 12, T8 step 14) |
-| T6 step 14, T7 step 10: the camera ignores a recall while tracking is on | Only option C can work, and only if T8 steps 11, 12 and 14 pass |
-| T6 step 16 passes and every tracking-on row fails | Voice steering works with tracking off only. There is no drift to check, because nothing else moves the camera |
-| T8 steps 3, 4 and 15: REST readings differ between shots and repeat | Option A can use REST |
-| T6 step 8, T7 step 13: the VISCA inquiry carries a position | Option A can use VISCA, with no REST login needed |
+| T6 step 14, T7 step 10: the camera ignores a recall while tracking is on | Only option C can work, and only if T8 steps 1, 2, 11, 12 and 14 pass |
+| T6 step 16 passes, every tracking-on row fails, and option C fails too (T7 step 12, T8 step 14) | Voice steering works with tracking off only. There is no drift to check, because nothing else moves the camera |
+| T8 steps 3, 4 and 15: REST readings differ between shots, repeat, and follow the camera | Option A can use REST |
+| T6 step 8, T7 step 13: the VISCA inquiry carries a position | Option A might use VISCA, with no REST login needed. It needs one more bench row first, the VISCA version of T8 step 3, to show the reading repeats |
 | Neither reading is usable | Option B, or nothing |
 
-T6 steps 14 to 16 come first, because they need only VISCA and they say whether any recall holds. T7 comes next, then T8.
+T6 steps 14 to 16 come first. They need no REST login, only VISCA and the web interface, and they say whether a VISCA recall holds. T7 comes next, then T8, which asks the same of a REST recall.
 
 ## Shape of the code, if it is built
 
-- A pure function decides: given the engine's current region, whether one talker has held it for the dwell time, the latest reading, and that region's window, return "leave it" or "re-assert". It sends nothing, so it is tested the way the engine is, with no camera.
-- The steerer owns the reading and the re-assert, because it is the only part that holds the camera. A dry run prints what it would have re-asserted.
-- The engine doesn't change. It still knows nothing about cameras.
+- A pure function decides: given the region the talker holds, whether one talker has held it for the dwell time, the latest reading, and that region's window, return "leave it" or "re-assert". It sends nothing, so it is tested the way the engine is, with no camera.
+- The steerer owns the reading and the re-assert, because it is the only part that holds the camera. A dry run has no camera to read, so it can't say whether it would re-assert. It prints that the drift check is on and skipped.
+- The engine still knows nothing about cameras, and it needs two small changes. Today it keeps the current preset, not the current region, and its rate limit counts only the switches it decides itself. It would have to say which region holds the shot, and be told about a re-assert so the rate limit counts it.
 - The windows live in the config file beside each region, written by a calibration step that reads the camera while someone frames the region. The config file still holds no address and no sign-in.
 - The REST login stays in `.env`. A position read is a read, and it still goes only to the bench camera the maintainer named.
 
@@ -76,7 +77,7 @@ T6 steps 14 to 16 come first, because they need only VISCA and they say whether 
 ## Open questions
 
 - Does the position reading change while the camera's tracking is moving it, or only after it settles?
-- Does zoom belong in the window? Presenter tracking changes the framing, and the spec lists zoom in the same reading.
+- Does zoom belong in the window? The spec lists zoom in the same reading, and its tracking settings include a figure size.
 - Does a recall to the preset the camera is already on do anything visible?
 - Does anything else at a site recall presets on the same camera, such as a control system? The bridge can't tell its own recall from someone else's.
 - The spec lists two more things under tracking that this note doesn't use: a call that selects which person Presenter tracking follows (`POST /ai/presenter/select`), and a lost-target timeout in the tracking settings. Either could be a better correction than a preset recall. Neither has been run, and engineering would know what they are for.
