@@ -1,31 +1,33 @@
 # Architecture
 
-This page records what's verified about the EC20 side, what's a bench test, and what's unknown. The Epiphan facts come from kb.epiphan.com, read on 2026-11-05, with the page id beside each one. Nothing here comes from memory.
+This page says how ec20-voice-steer is put together, and keeps three things apart: what Epiphan's documentation says, what is a bench test, and what is unknown. The kb.epiphan.com facts were read on November 5, 2026 and checked again on December 27, 2026, with the page id beside each one. Nothing here comes from memory, and nothing here has run against a real EC20 or a real array.
 
 ## The idea
 
-A ceiling microphone array already knows which zone a talker is in. Some arrays, such as the Audio-Technica ATND1061DAN, can send a camera control command when that zone changes. If the EC20 accepts a VISCA over IP preset recall from that array, the room needs no tracking processor between them:
+A lecture room asked for a correction: when a camera's own tracking ends up on the wrong person, something has to put it back on the presenter without a human. A ceiling microphone array already knows where the person talking is. If that position can pick a saved preset, and the EC20 takes the recall, the room needs no tracking processor:
 
 ```text
 today, often:   ceiling array  ->  tracking processor  ->  EC20
-tested here:    ceiling array  ->  EC20
+tested here:    ceiling array  ->  ec20-steer run      ->  EC20
+or, for an array that sends VISCA itself:
+                ceiling array  ->  EC20
 ```
 
-Until a real array is on the bench, `ec20-steer route` plays its part. It sends the same VISCA bytes the array would, so a pass with the stand-in carries over.
+`ec20-steer run` is a program on a small computer, not a box in the rack. An array that can send a camera command itself, such as the Audio-Technica ATND1061, needs no bridge at all ([recipe](atnd1061-recipe.md)).
 
-## Signal path
+## The parts
 
-| Step | What happens | Where it lives |
-|---|---|---|
-| 1 | A talker speaks in zone N | The array, or a key press or mic level on the laptop |
-| 2 | Zone N maps to preset P, unless the debounce drops it | `src/ec20_voice_steer/router.py`, `zones.default.json` |
-| 3 | A VISCA over IP preset recall goes to the EC20 on UDP 52381 | `src/ec20_voice_steer/visca.py` |
-| 4 | Pearl Mini takes the EC20 in over NDI or RTSP and records the shot changes | Pearl Mini, no code |
-| 5 | Epiphan Edge shows the recording and shares the clip | Epiphan Edge, a Claude session step, no code |
+| Part | What it does | Where it lives | State |
+|---|---|---|---|
+| Position bridge | Reads talker positions and decides which preset fits | `sources/`, `events.py`, `regions.py`, `engine.py`, `steer.py`, `config.py` | Tested against mock arrays. Not run on an array |
+| VISCA over IP client | Sends the preset recall, and the bench commands | `visca.py` | Tested against a fake camera. Not run on an EC20 |
+| REST client | Switches tracking, reads the position, recalls and saves presets | `rest.py` | Tested against a fake camera. Not run on an EC20 |
+| `doctor` | A read-only preflight for the camera and the array | `cli.py` | Tested against fakes |
+| Zone router | The laptop stand-in for an array that sends VISCA itself | `router.py`, `zones.default.json` | Tested against a fake camera |
+| Fake EC20 | Decodes what an array sends, before it reaches a camera | `listener.py` | Tested |
+| Mock arrays, scenarios, capture and replay | Play an array, or a recorded room, with nothing on the bench | `mocks/`, `scenarios.py`, `capture.py`, `sources/replay.py` | Tested |
 
 ## The position bridge
-
-Some arrays report where the talker is and can't send a camera command. For those, `ec20-steer run` sits between the array and the camera:
 
 ```text
 ceiling array   ->   position source   ->   decision engine   ->   steerer   ->   EC20
@@ -40,23 +42,62 @@ or a mock array      one event shape        regions, dwell,        or a dry     
 | 3 | The engine matches the event to a region and decides whether the shot should change | `engine.py`, `regions.py`, the config file |
 | 4 | The steerer recalls the preset, or only prints the decision in a dry run | `steer.py`, `visca.py` |
 
-Nothing in this path has run against a real array or a real EC20. What each array's documentation says, and what is unverified, is in `docs/protocol-notes/`. What the EC20 does with each VISCA message is T6 in the test plan, and the answers go in `docs/ec20-visca-findings.md`.
+The engine knows nothing about arrays or cameras. It waits for a talker to stay in a new region (dwell), keeps them in their region until they are clearly outside it (hysteresis), goes to the wide shot on silence or when talkers trade between regions, and limits how often it recalls. Every threshold is in the config file, and none has been tuned on a bench.
 
-## Verified
+The bridge recalls a preset when the talker changes region. It doesn't read the camera, so it can't yet notice a camera that has drifted while the talker stays put. The steerer sends its recall over VISCA, not REST.
 
-- The EC20 takes Sony VISCA on port 52381, and the port can't be changed (ec20/ec20-network-settings).
-- VISCA over IP is one of the EC20's network control interfaces, along with the REST API, NDI, ONVIF, and the browser interface (ec20/ec20-technical-specifications).
+What each array's documentation says, and what is unverified, is in [protocol-notes](protocol-notes/). The config file holds no addresses and no sign-in. Those stay in `.env`.
+
+## The camera side
+
+`ec20-steer` talks to the EC20 two ways, both straight to the camera and both outside Epiphan Edge.
+
+| Interface | What `ec20-steer` uses it for | Source | State |
+|---|---|---|---|
+| VISCA over IP, port 52381 | `version`, `save`, `recall`, `home`, `position`, `moveto`, `route`, `run` | The port: kb ec20/ec20-network-settings. The messages: the Sony VISCA forms, which no Epiphan page lists | Bench test T1 and T6 |
+| TCP port 5678 | `probe-tcp` | The Port tab lists the port and doesn't say what it is for (kb: ec20/ec20-network-settings) | Bench test T6 step 19 |
+| HTTP REST API | `tracking`, `rest-position`, `rest-recall`, `rest-save`, and one read in `doctor` | Epiphan's published [EC20 REST API spec](https://epiphan-video.github.io/pearl_api_swagger_ui/?product=EC20), v1 | Bench test T8 |
+
+### VISCA over IP packet format
+
+Each datagram is an 8-byte header and a VISCA message. The header is the payload type (`0x0100` command, `0x0110` inquiry, `0x0200` control), the payload length, and a sequence number, all big-endian. Preset recall for camera address 1 is `81 01 04 3F 02 pp FF`, and preset save is `81 01 04 3F 01 pp FF`. This is the Sony VISCA over IP framing. The Epiphan pages confirm the port and that VISCA over IP is supported. They don't name the transport or list the messages. `ec20-steer` uses UDP, and T1 and T6 check the framing on the bench. `--raw` sends the message with no header, which is a bench question of its own.
+
+### REST API
+
+The spec lists a base path of `/api/v1`, sign-in with HTTP Digest using the camera's administrator login, and every value in a request body as a JSON string. The client uses four of its calls:
+
+| Call | Command | What the spec gives |
+|---|---|---|
+| `GET /ai/param` | `tracking status`, `doctor` | The tracking settings: `enable`, `mode` and the Presenter and Zone start settings |
+| `POST /ai/param` | `tracking on`, `tracking off`, `--mode` | `enable` is `on` or `off`. `mode` is `tracking` or `zone` |
+| `GET /movement/current-position` | `rest-position` | Pan, tilt and zoom as integers. No units |
+| `POST /presets/recall`, `POST /presets/save` | `rest-recall N`, `rest-save N` | `presetNumber`, 0 to 254 |
+
+The spec is published by Epiphan and is not a kb.epiphan.com page. Nothing in it has been run here, so every call is a T8 row until a run confirms it. Its examples disagree on a few values (the tracking start position is `current` in one and `currentLocation` in another, and the start area is `a` and `A`), so `tracking status` is read on the bench camera before anything is written. It doesn't say what a recall does while tracking is on. The login is in `.env` as `EC20_STEER_USER` and `EC20_STEER_PASSWORD`, and no error message prints it.
+
+### The preflight
+
+`ec20-steer doctor` checks that the pieces can be reached, and changes nothing. It sends the camera the VISCA version inquiry. With a login set, it reads the tracking settings over REST. With an array address set, it opens a TCP connection to the array and closes it with nothing sent. Each line says `ok`, `FAIL` or `skip`, and the exit code is 1 if any check failed. Gate 2 needs it to pass on the bench before a site visit.
+
+## The recording side
+
+Pearl Mini takes the EC20 in as a network source and records the shot changes, and Epiphan Edge shows the recording and shares the clip. Neither step is code in this repository: Python can't call Epiphan Edge, so that part is a step in a Claude session, and every Edge write asks a person first ([SECURITY.md](../SECURITY.md)).
+
+## Verified in Epiphan's documentation
+
+- Sony VISCA uses port 52381 on the EC20, and the port can't be changed (ec20/ec20-network-settings). The page names no transport.
+- The EC20's network control interfaces are the REST API, VISCA over IP, NDI, ONVIF, and the browser interface (ec20/ec20-technical-specifications).
 - Presets max is 255 (ec20/ec20-technical-specifications). `ec20-steer` accepts 0 to 254, because 0xFF ends a VISCA message and can't be a preset number in one byte.
-- Auto tracking has a Zone mode that calls a preset when the target enters one of up to four zones (ec20/ec20-auto-tracking-in-the-web-interface). That's video-based, and this repo tests the audio-based route.
+- Auto tracking has Presenter and Zone modes. Zone mode calls a preset when the target enters one of up to four zones (ec20/ec20-auto-tracking-in-the-web-interface). That's video-based, and this repository tests the audio-based route.
+- In Presenter mode the tracking start position can be the current location or a saved preset. With a preset, the camera returns to it when the target is lost for longer than the Target Retention Time (ec20/ec20-auto-tracking-in-the-web-interface).
+- The EC20 takes Dante audio in, two channels (one stereo pair), and has no Dante output (ec20/ec20-feature-list).
 - Pearl Mini takes SRT, RTSP and NDI|HX network video inputs (pearl-family/network-ip-video-inputs-and-ndi-support).
-
-## Packet format used
-
-Each datagram is an 8-byte header and a VISCA message. The header is the payload type (`0x0100` command, `0x0110` inquiry, `0x0200` control), the payload length, and a sequence number, all big-endian. Preset recall for camera address 1 is `81 01 04 3F 02 pp FF`, and preset save is `81 01 04 3F 01 pp FF`. This is the Sony VISCA over IP framing. The Epiphan pages confirm the port and that VISCA over IP is supported, and T1 confirms the framing on the bench.
+- Pearl Nano takes one network source at a time, RTSP or SRT, with audio embedded (pearl-nano/pearl-nano-av-inputs, pearl-nano/pearl-nano-tech-specs).
+- The Crestron module's help pages say the module talks to the camera with HTTP REST requests, on port 80 by default (ec20/cannot-connect-to-the-device), and mention the digest authentication the camera uses (ec20/12-debug). No kb page lists the REST endpoints.
 
 ## Bench tests
 
-These are in `docs/test-plan.md`:
+These are in [the test plan](test-plan.md). None has been run.
 
 - T1: The EC20 replies to the version inquiry and moves on a preset recall from the laptop.
 - T2: Zone routing, including two talkers going back and forth faster and slower than the debounce.
@@ -64,12 +105,29 @@ These are in `docs/test-plan.md`:
 - T4: A real ATND1061DAN in place of the laptop.
 - T5: Dante audio from the array into the EC20, then to Pearl Nano over RTSP or SRT.
 - T6: What the EC20 does with each VISCA message, with and without the header, across the preset range, and while tracking is on.
-- T7: Zone tracking alone, and Zone tracking together with voice steering.
+- T7: Zone tracking alone, Zone tracking together with voice steering, and whether a recall pulls a lost camera back.
+- T8: Whether the REST API switches tracking, reads the position, and recalls presets the way the spec says.
+
+Results go in the test plan, and what they show about the camera goes in [the VISCA findings](ec20-visca-findings.md) with the date and the firmware version.
 
 ## Unknown
 
-- Whether the EC20 sends a VISCA completion after the ACK.
-- Whether a VISCA preset recall wins over auto tracking when tracking is on.
-- Whether dropping a zone change during the debounce, instead of deferring it, is good enough in a real room.
-- Whether Dante audio is embedded in the EC20's HDMI and SDI outputs, or only in its network streams. The EC20 takes Dante audio in and has no Dante output (ec20/ec20-feature-list).
-- Exactly what the array sends, and how its own hold or dwell setting interacts with the router's debounce.
+- Whether a preset recall holds while the camera's tracking is on, over VISCA or REST. No page says, and it decides whether the design works (T6 steps 14 to 16, T7, T8 step 13).
+- Whether the EC20 sends a VISCA completion after the ACK, and whether it accepts a message with no VISCA over IP header.
+- Which preset numbers VISCA accepts, and whether they start at 0 or 1. The specifications give a maximum of 255 and the web interface's example shows a total out of 50 (ec20/ec20-web-interface-overview).
+- Whether the camera's position can be read, over VISCA or REST, well enough to tell that it has drifted. The REST spec gives no units.
+- Whether dropping a zone change during the router's debounce, instead of deferring it, is good enough in a real room.
+- Whether Dante audio is embedded in the EC20's HDMI and SDI outputs, or only in its network streams.
+- What a real array sends, and how its own hold or dwell setting interacts with the engine's dwell and the router's debounce. The Nureva source can't sign in yet, and the Yamaha source has no parser yet.
+
+## Gates
+
+Nothing goes to an outside site before the Epiphan reviewers sign off. The [review brief](review-brief.md) has the full table and who is told at each step.
+
+| Gate | In short |
+|---|---|
+| 0. Before any outside share | The reviewers have reviewed the repository, and CI is green on main |
+| 1. Bench on Epiphan's own devices | T1, T2, T6 steps 1 to 13, T8 steps 1 to 5, and T7 are run, with results and firmware versions in the docs |
+| 2. Before a site visit | `ec20-steer doctor` passes on the bench, and the mock scenarios and a replayed capture behave |
+| 3. At the site | The camera and the sandbox are named out loud first, and every session is recorded with `--capture` |
+| 4. After the site | Findings go into the docs with no site name, and the reviewers decide whether to continue |
