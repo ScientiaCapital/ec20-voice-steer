@@ -7,7 +7,8 @@ string, not a number or a boolean.
 
 By default the calls go over plain HTTP, so Digest keeps the password itself off the wire and nothing else is
 hidden. `https=True` uses HTTPS instead, which the EC20 serves on port 443 (kb: ec20/12-debug). No kb page
-says the REST API answers there or what certificate the camera presents, so that path is a bench test too (T8). See SECURITY.md.
+says the REST API answers there or what certificate the camera presents, so that path is a bench test too (T8).
+See SECURITY.md.
 
 Like VISCA, these calls move or reconfigure a camera. Use them only against the bench EC20 named in the session.
 """
