@@ -188,7 +188,7 @@ Tracking is documented in the web interface and on the remote, and the Crestron 
 
 ## T8: The REST API
 
-Epiphan's EC20 REST API spec (the Swagger page for the EC20, v1) lists calls for tracking, position and presets. It isn't a kb.epiphan.com page, so every row here is a question and nothing in it is a documented fact until a run answers it. The spec says every call signs in with HTTP Digest using the camera's administrator login and sends each value in the JSON body as a string. Put the login in `.env` as `EC20_STEER_USER` and `EC20_STEER_PASSWORD`, never in this file. Write the date and the firmware version beside the results. Findings go in `docs/ec20-visca-findings.md`, and measured times stay in the Notes cells here.
+Epiphan's published [EC20 REST API spec](https://epiphan-video.github.io/pearl_api_swagger_ui/?product=EC20), v1, lists calls for tracking, position and presets. Nothing in it has run on a camera here, so every row is a question until a run answers it. The kb.epiphan.com pages don't list the REST calls. Two Crestron module help pages mention them: the module uses HTTP REST requests, on port 80 by default (kb: ec20/cannot-connect-to-the-device), and the camera uses digest authentication (kb: ec20/12-debug). The spec says every call signs in with HTTP Digest using the camera's administrator login and sends each value in the JSON body as a string. Put the login in `.env` as `EC20_STEER_USER` and `EC20_STEER_PASSWORD`, never in this file. Write the date and the firmware version beside the results. Findings go in `docs/ec20-visca-findings.md`, and measured times stay in the Notes cells here.
 
 `rest-save` overwrites a preset with no undo. Run a `rest-save` row only on a preset number the maintainer named for this test. `tracking on` and `tracking off` change how the camera behaves until someone changes it back, so note the starting state in step 1 and put it back at the end.
 
@@ -196,7 +196,7 @@ Epiphan's EC20 REST API spec (the Swagger page for the EC20, v1) lists calls for
 
 | Step | Command | Expected | Result | Notes |
 |---|---|---|---|---|
-| 1 | `uv run ec20-steer tracking status` | The camera's tracking fields print. Copy every value exactly | | The spec's examples disagree on the mode name (`tracking` or Presenter), the start position (`current` or `currentLocation`) and the start area (`a` or `A`), so this row says which the camera uses |
+| 1 | `uv run ec20-steer tracking status` | The camera's tracking fields print. Copy every value exactly | | The spec's `mode` values are `tracking` and `zone`, and the web interface says Presenter and Zone. The spec's examples disagree on the start position (`current` or `currentLocation`) and the start area (`a` or `A`). This row says which the camera uses |
 | 2 | Turn tracking off and on in the web interface, running step 1 after each | The `enable` value follows the web interface | | |
 | 3 | `uv run ec20-steer rest-position` at preset A, then at preset B, then at A again | Unknown. The readings differ between A and B and repeat at A. Note the numbers and whether the zoom value moves with the preset | | The spec doesn't give units. Compare with T6 step 8 |
 | 4 | Move the camera in the web interface, then `rest-position` | The reading follows the camera | | |

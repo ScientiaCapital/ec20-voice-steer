@@ -1,7 +1,9 @@
 """A small async client for the EC20's HTTP REST API: tracking, position and presets.
 
-The endpoints come from Epiphan's EC20 REST API spec (the Swagger page for the EC20), v1. It is not a
-kb.epiphan.com page, so each call here is a bench test until a run confirms it (docs/test-plan.md T8). The API
+The endpoints come from Epiphan's published EC20 REST API spec, v1:
+https://epiphan-video.github.io/pearl_api_swagger_ui/?product=EC20
+Nothing in it has run on a camera yet, so each call here is a bench test until a run confirms it
+(docs/test-plan.md T8). The API
 signs in with HTTP Digest (MD5) using the camera's administrator login, and every value in a request body is a JSON
 string, not a number or a boolean.
 

@@ -22,7 +22,7 @@ the EC20's VISCA over IP and REST interfaces. [README](../README.md) and [ARCHIT
 | Position bridge: engine, regions, calibrate, capture, replay | Works against mock arrays | Unit tests and `ec20-steer run --dry-run` on a scripted scenario |
 | Shure MXA source | Built from Shure's published command strings. Not run on an array | [protocol note](protocol-notes/shure.md) |
 | Sennheiser, Nureva, Yamaha sources | Partly built. Not run on an array | [protocol notes](protocol-notes/) |
-| EC20 REST client | Built from Epiphan's EC20 REST API spec, which is not a kb page. Not run on a camera | [test plan T8](test-plan.md) |
+| EC20 REST client | Built from Epiphan's published [EC20 REST API spec](https://epiphan-video.github.io/pearl_api_swagger_ui/?product=EC20). Not run on a camera | [test plan T8](test-plan.md) |
 | What the EC20 does with each VISCA message | Unknown until the bench runs | [test plan T6](test-plan.md), [findings](ec20-visca-findings.md) |
 | Whether a recall holds while the camera's tracking is on | Unknown. It decides whether the design works | [test plan T7](test-plan.md) |
 
@@ -64,8 +64,8 @@ comment in that file. `watch` contacts no camera.
 
 - Where the repository lives. It should be in an Epiphan organization, with the maintainers named as owners.
 - Who reviews pull requests for main, and who may approve sharing with an outside site.
-- Whether the REST spec is final, and whether it may be cited and used as it is. Its examples disagree on a few value
-  names, so engineering's answer goes into T8.
+- Whether the published REST spec is final, and whether this repository may cite it and build on it as it is. Its
+  examples disagree on the tracking start position and the start area, so engineering's answer goes into T8.
 - What an outside site may be promised: a test, no support, and no firmware change.
 - Where the reviewers hear about testing: an email list or a chat channel, agreed up front.
 

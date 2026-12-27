@@ -34,11 +34,11 @@ Status is one of: proven, not supported, or unclear (say what would settle it).
 ## Reported elsewhere, not confirmed
 
 - A third-party repository reports raw VISCA on TCP port 5678. T6 step 19 tests it.
-- Epiphan's EC20 REST API spec (the Swagger page for the EC20, v1) lists, with HTTP Digest sign-in and string values
+- Epiphan's published [EC20 REST API spec](https://epiphan-video.github.io/pearl_api_swagger_ui/?product=EC20), v1, lists, with HTTP Digest sign-in and string values
   in the JSON bodies: tracking on and off and the tracking mode (`POST /ai/param`), a pan, tilt and zoom read
   (`GET /movement/current-position`), and preset recall and save (`POST /presets/recall` and `/presets/save`, 0 to
-  254). It isn't a kb.epiphan.com page, and its examples disagree on the mode name, the tracking start position and
-  the start area letter. T8 tests each call. It doesn't say what a recall does while tracking is on.
+  254). Nothing in it has run on a camera here. Its `mode` values are `tracking` and `zone`, where the web interface
+  says Presenter and Zone, and its examples disagree on the tracking start position and the start area letter. T8 tests each call. It doesn't say what a recall does while tracking is on.
 - The standard Sony preset recall, `81 01 04 3F 02 pp FF`, is what `ec20-steer` sends. No Epiphan page documents
   it for the EC20. T6 step 5 tests it.
 
