@@ -114,7 +114,7 @@ def decode(data: bytes) -> Decoded:
         payload_type, length, seq = HEADER.unpack_from(data)
         if payload_type in PAYLOAD_TYPES:
             body = data[HEADER.size :]
-            notes = []
+            notes: list[str] = []
             if length != len(body):
                 notes.append(f"header says {length} payload bytes, packet carries {len(body)}")
             meaning = describe(body)
@@ -122,11 +122,11 @@ def decode(data: bytes) -> Decoded:
                 notes.append("message not recognized by this tool, so it isn't answered")
             return Decoded("visca-over-ip", payload_type, seq, body, meaning, tuple(notes))
     if _looks_like_visca(data):
-        notes = (
+        no_header = (
             "no VISCA over IP header: ec20-steer sends one unless --raw is given, and whether the EC20 accepts "
-            "a packet without it is a bench question. Not answered",
+            "a packet without it is a bench question. Not answered"
         )
-        return Decoded("raw visca", None, None, data, describe(data), notes)
+        return Decoded("raw visca", None, None, data, describe(data), (no_header,))
     note = f"neither VISCA over IP nor raw VISCA (first bytes {data[:2].hex() or 'none'})"
     return Decoded("unknown", None, None, data, NOT_RECOGNIZED, (note,))
 

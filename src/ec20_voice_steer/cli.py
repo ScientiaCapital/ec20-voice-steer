@@ -14,6 +14,7 @@ done.
 
 import argparse
 import asyncio
+import errno
 import sys
 import time
 from collections.abc import Sequence
@@ -33,8 +34,20 @@ from ec20_voice_steer.scenarios import SCENARIOS
 from ec20_voice_steer.settings import SOURCE, Settings, SettingsError, TargetError, check_target, load_settings
 from ec20_voice_steer.sources import SourceError
 from ec20_voice_steer.sources.registry import make_source
+from ec20_voice_steer.sources.shure import PORT as SHURE_PORT
 from ec20_voice_steer.steer import Steerer, describe, run_bridge
 from ec20_voice_steer.visca import MAX_PRESET, PORT, Framing, ReplyKind, ViscaIP, parse_pan_tilt, probe_tcp
+
+
+def _why(exc: OSError) -> str:
+    """Why a connection failed, in words that never carry an address. `str(exc)` can't be printed: asyncio puts
+    the peer's address and port in it."""
+    if isinstance(exc, TimeoutError):
+        return "no answer before the timeout"
+    if isinstance(exc, ConnectionRefusedError):
+        return "connection refused"
+    code = errno.errorcode.get(exc.errno, "") if exc.errno is not None else ""
+    return f"{type(exc).__name__} {code}".strip()
 
 
 def _preset(value: str) -> int:
@@ -315,11 +328,10 @@ async def _rest(ip: str, args: argparse.Namespace, timeout_s: float) -> int:
             await (api.recall_preset if args.command == "rest-recall" else api.save_preset)(args.preset)
             print(f"{args.command} {args.preset}: HTTP 200  ({(time.monotonic() - started) * 1000:.0f} ms)")
             return 0
-        if args.action == "status":
-            if args.mode:
-                print("status only reads: --mode is ignored", file=sys.stderr)
-        elif args.action == "on" or args.action == "off" or args.mode:
+        if args.action != "status":
             await api.set_tracking(args.action == "on", args.mode)
+        elif args.mode:
+            print("status only reads: --mode is ignored", file=sys.stderr)
         for key, value in (await api.get_ai_param()).items():
             print(f"{key}: {value}")
         return 0
@@ -346,12 +358,15 @@ async def _doctor(ip: str, args: argparse.Namespace, settings: Settings, timeout
         "settings",
         f"camera address set, REST login {'set' if settings.user and settings.password else 'not set'}",
     )
-    cam = await ViscaIP.open(ip, args.port or settings.port, timeout_s, Framing.HEADER)
     try:
-        reply = await cam.inquiry_version()
-    finally:
-        cam.close()
-    line(reply.kind is not ReplyKind.TIMEOUT, "camera answers VISCA over IP", str(reply))
+        cam = await ViscaIP.open(ip, args.port or settings.port, timeout_s, Framing.HEADER)
+        try:
+            reply = await cam.inquiry_version()
+        finally:
+            cam.close()
+        line(reply.kind is not ReplyKind.TIMEOUT, "camera answers VISCA over IP", str(reply))
+    except OSError as exc:
+        line(False, "camera answers VISCA over IP", f"can't send from this machine ({_why(exc)})")
     password = settings.password.get_secret_value() if settings.password else ""
     if settings.user and password:
         api = Ec20Rest.open(ip, settings.user, password, timeout_s)
@@ -365,14 +380,17 @@ async def _doctor(ip: str, args: argparse.Namespace, settings: Settings, timeout
     else:
         line(None, "camera REST sign-in", "no EC20_STEER_USER and EC20_STEER_PASSWORD")
     if settings.source_host:
-        port = settings.source_port or 2202
+        # doctor reads no bridge config, so with no port set it tries the Shure MXA command port.
+        port = settings.source_port or SHURE_PORT
         try:
             check_target(settings.source_host, args.allow_public, SOURCE, "this connects to")
             _, writer = await asyncio.wait_for(asyncio.open_connection(settings.source_host, port), timeout_s)
             writer.close()
             line(True, f"array accepts a TCP connection on {port}", "closed again, nothing sent")
-        except (OSError, TimeoutError, TargetError) as exc:
-            line(False, f"array on TCP {port}", str(exc) or type(exc).__name__)
+        except TargetError as exc:
+            line(False, f"array on TCP {port}", str(exc))
+        except OSError as exc:
+            line(False, f"array on TCP {port}", _why(exc))
     else:
         line(None, "array", "EC20_STEER_SOURCE_HOST not set")
     print("all checks passed" if not failed else f"{failed} check(s) failed")
@@ -441,6 +459,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     except (SettingsError, ConfigError, SourceError, TargetError, CalibrateError, CaptureError) as exc:
         print(exc, file=sys.stderr)
         return 2
+    except OSError as exc:
+        # A socket that can't be opened or a log that can't be written. Never `str(exc)`: it can carry an address.
+        print(f"{args.command}: the network or a file failed ({_why(exc)})", file=sys.stderr)
+        return 1
     except KeyboardInterrupt:
         return 130
 
