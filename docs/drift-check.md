@@ -25,7 +25,7 @@ Unknown until the bench runs:
 - Whether the failure can be reproduced at all (T7 step 9).
 - Whether a recall moves the camera while tracking is on, and what tracking does next (T6 steps 14 to 16, T7 steps 10 and 11, T8 step 13).
 - Whether the REST position reading differs between two shots and repeats for the same shot (T8 step 3), whether it follows the camera (T8 step 4), and whether it differs when the camera is on the wrong person (T8 step 15).
-- Whether the camera answers the VISCA position inquiry at all (T6 step 8, T7 step 13). No row yet tests whether that reading repeats.
+- Whether the camera answers the VISCA position inquiry at all (T6 step 8), whether that reading differs between two shots and repeats (T6 step 8a), and whether it differs when the camera is on the wrong person (T7 step 13).
 
 ## What "drifted" means
 
@@ -53,7 +53,7 @@ Option A is the one to aim for, because it is the only one that acts when the ca
 | T6 step 14, T7 step 10: the camera ignores a recall while tracking is on | Only option C can work, and only if T8 steps 1, 2, 11, 12 and 14 pass |
 | T6 step 16 passes, every tracking-on row fails, and option C fails too (T7 step 12, T8 step 14) | Voice steering works with tracking off only. There is no drift to check, because nothing else moves the camera |
 | T8 steps 3, 4 and 15: REST readings differ between shots, repeat, and follow the camera | Option A can use REST |
-| T6 step 8, T7 step 13: the VISCA inquiry carries a position | Option A might use VISCA, with no REST login needed. It needs one more bench row first, the VISCA version of T8 step 3, to show the reading repeats |
+| T6 steps 8 and 8a, T7 step 13: the VISCA inquiry carries a position that differs between shots and repeats | Option A can use VISCA, with no REST login needed |
 | Neither reading is usable | Option B, or nothing |
 
 T6 steps 14 to 16 come first. They need no REST login, only VISCA and the web interface, and they say whether a VISCA recall holds. T7 comes next, then T8, which asks the same of a REST recall.

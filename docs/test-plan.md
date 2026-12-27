@@ -96,6 +96,7 @@ The Epiphan pages list Sony VISCA on port 52381, which can't be changed (kb: ec2
 | 6 | `uv run ec20-steer recall N` on a preset that was never saved | Unknown. Note error, ACK, or silence, and whether the camera moves | | |
 | 7 | `uv run ec20-steer save N` on the named preset, then move the camera and `recall N` | The camera returns to the saved position | | |
 | 8 | `uv run ec20-steer position` | Unknown. A completion that carries a position is printed as `pan P tilt T` | | Standard Sony form, not documented for the EC20. T8 step 3 reads the position over REST |
+| 8a | If step 8 printed a position: `uv run ec20-steer position` at preset A, then at preset B, then at A again | Unknown. The readings differ between A and B and repeat at A. Note the numbers | | The VISCA version of T8 step 3. It says whether the reading is good enough to tell two shots apart |
 | 9 | `uv run ec20-steer moveto P T` with a position read in step 8 | Unknown. Note whether the camera moves, and run step 8 again | | Standard Sony form, not documented for the EC20 |
 
 ### Preset range
@@ -170,7 +171,7 @@ This is a failure reported from lecture rooms, not something the Epiphan pages d
 | 10 | Now `uv run ec20-steer recall N` on the lectern preset | Unknown. Does the camera go to the lectern preset? | | Note each reply |
 | 11 | Keep watching after step 10 | Unknown. Does tracking pick up the person at the lectern, go back to the person in the seats, or stop? | | This decides whether a recall is enough to correct tracking |
 | 12 | Repeat steps 9 to 11 with tracking turned off just before the recall and on again just after it | Note whether tracking starts on the person in the recalled shot | | Done by hand in the web interface or with the remote |
-| 13 | `uv run ec20-steer position` while the camera is on the wrong person, and again on the lectern preset | Unknown. If both replies carry a position, the bridge could tell that the camera has drifted | | Depends on T6 step 8, or on T8 step 3, which reads the position over REST |
+| 13 | `uv run ec20-steer position` while the camera is on the wrong person, and again on the lectern preset | Unknown. If both replies carry a position, the bridge could tell that the camera has drifted | | Depends on T6 steps 8 and 8a, or on T8 step 3, which reads the position over REST |
 
 
 ### Which setup fits
