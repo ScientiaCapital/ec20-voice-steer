@@ -57,7 +57,7 @@ Each row is written out in the [test plan](docs/test-plan.md), with a place for 
   </picture>
 </p>
 
-The diagram shows the camera side: whatever sends the recall, the EC20 gets the same VISCA message. An array that reports positions reaches the camera through the bridge in [Steering from talker position](#steering-from-talker-position). The laptop stand-in (`ec20-steer route`) sends the same bytes an array that sends VISCA itself would, so a pass on the bench carries over to that kind of array. Pearl Mini takes the EC20 in as a network source and records, and Epiphan Edge gives remote access to that recording. Neither step needs code.
+The diagram shows the camera side. An array that reports positions reaches the camera through the bridge in [Steering from talker position](#steering-from-talker-position). The laptop stand-in (`ec20-steer route`) sends a VISCA over IP preset recall the way `ec20-steer` builds it. Whether an array that sends VISCA itself sends the same bytes is T4 in the [test plan](docs/test-plan.md). Pearl Mini takes the EC20 in as a network source and records, and Epiphan Edge gives remote access to that recording. Neither step needs code.
 
 The EC20 also takes Dante audio in, two channels (one stereo pair), and has no Dante output ([EC20 feature list](https://kb.epiphan.com/ec20/ec20-feature-list)). Pearl Nano takes one RTSP or SRT source at a time, with audio embedded. T5 tests whether one array can both steer the camera and feed the room audio through it to a Pearl Nano, with no Dante adapter in the rack.
 
