@@ -41,7 +41,7 @@ Each reviewer fills in their own copy. Don't write a site, a customer or a perso
 
 - [ ] You have read the trust model and the known limits in [SECURITY.md](../SECURITY.md)
 - [ ] You have read what a site is told in the [site tester guide](site-tester-guide.md)
-- [ ] You have decided what an outside site may be promised. The brief proposes a test, no support, and no firmware change. The guide says today that it is a proof of concept and isn't supported like a product, and says nothing about firmware
+- [ ] You have decided what an outside site may be promised. The brief proposes a test, no support, and no firmware change, and the guide's first section says the same to the site
 - [ ] The Edge write guard, the redaction hook and the permissions behave as tested (`bash tests/hook-test.sh` passes), and [NOTICE](../NOTICE) records which Epiphan Edge Claude Kit commit the two hooks were copied from
 
 ## Positioning wording
