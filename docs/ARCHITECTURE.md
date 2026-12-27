@@ -77,7 +77,7 @@ The spec is published by Epiphan and is not a kb.epiphan.com page. Nothing in it
 
 ### The preflight
 
-`ec20-steer doctor` checks that the pieces can be reached, and changes nothing. It sends the camera the sequence reset that every VISCA over IP connection from `ec20-steer` starts with, then the VISCA version inquiry. Neither moves the camera or changes a setting. With a login set, it reads the tracking settings over REST. With an array address set, it opens a TCP connection to the array and closes it with nothing sent. Each line says `ok`, `FAIL` or `skip`, and the exit code is 1 if any check failed. Gate 2 needs it to pass on the bench before a site visit.
+`ec20-steer doctor` checks that the pieces can be reached, and changes nothing. It sends the camera the sequence reset that every VISCA over IP connection from `ec20-steer` starts with, then the VISCA version inquiry. Neither is a command to move the camera or to change a setting. With a login set, it reads the tracking settings over REST. With an array address set, it opens a TCP connection to the array and closes it with nothing sent. Each line says `ok`, `FAIL` or `skip`, and the exit code is 1 if any check failed. Gate 2 needs it to pass on the bench before a site visit.
 
 ## The recording side
 
