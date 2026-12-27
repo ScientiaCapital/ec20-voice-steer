@@ -4,7 +4,7 @@ Fill in as you go. Each row answers one question. Use a bench EC20 only, and kee
 
 ## T1: The EC20 accepts VISCA over IP from a third-party sender
 
-First bench run: December 27, 2026, one bench EC20, firmware 3.6.44 as reported for it in Epiphan Edge. The laptop and the camera were on the same subnet with no VPN, and tracking was off (Presenter mode selected, Track switch off). Steps 2 to 5 ran as `ec20-steer --raw --port 1259 ...`. Step 6 wasn't run.
+First bench run: December 27, 2026, one bench EC20, firmware 3.6.44 as shown on its Device Info page. The laptop and the camera were on the same subnet with no VPN, and tracking was off (Presenter mode selected, Track switch off). Steps 2 to 5 ran as `ec20-steer --raw --port 1259 ...`. Step 6 wasn't run.
 
 | Step | Command | Expected | Result | Notes |
 |---|---|---|---|---|
@@ -81,7 +81,7 @@ The Epiphan pages list Sony VISCA on port 52381, which can't be changed (kb: ec2
 
 `save` overwrites a preset with no undo. Run a `save` row only on a preset number the maintainer named for this test.
 
-First bench run: December 27, 2026, one bench EC20, firmware 3.6.44 as reported for it in Epiphan Edge, tracking off. Steps 1 to 12 and 19 ran. Unless Notes say otherwise, steps 3 to 12 ran as `ec20-steer --raw --port 1259 ...` with `--timeout` set to 5 or 3 seconds. Steps 13 to 18 weren't run.
+First bench run: December 27, 2026, one bench EC20, firmware 3.6.44 as shown on its Device Info page, tracking off. Steps 1 to 12 and 19 ran. Unless Notes say otherwise, steps 3 to 12 ran as `ec20-steer --raw --port 1259 ...` with `--timeout` set to 5 or 3 seconds. Steps 13 to 18 weren't run.
 
 ### Header, replies, and sequence numbers
 
@@ -228,6 +228,7 @@ Epiphan's EC20 REST API spec (the Swagger page for the EC20, v1) lists calls for
 
 ## Open questions to log
 
+- Does a recall of a preset that isn't saved change zoom or focus? On December 27, 2026 the person at the bench watched and saw no change, and the pan and tilt reading stayed the same, but the VISCA reading has no zoom value. Check it next time with `rest-position`, which reads zoom (T8 step 3), or with a preview frame before and after (T6 steps 6 and 10 to 12).
 - Why did UDP 52381 give no reply on firmware 3.6.44, with or without the header, when the web interface labels it Sony Visca? A question for Epiphan engineering (T1 step 1, T6 steps 1 and 2).
 - Is headerless VISCA on UDP 1259 and TCP 5678 the intended third-party interface? Only the version inquiry has been sent over TCP (T6 step 19).
 - Is an ACK with no completion the designed reply for a preset that isn't saved (T6 steps 6 and 10 to 12)?

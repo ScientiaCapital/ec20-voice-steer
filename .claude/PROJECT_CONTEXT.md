@@ -49,7 +49,7 @@ drawing. This repo tests whether the EC20's existing VISCA preset path is enough
 ## Where to pick up (December 27, 2026)
 State: the position bridge and its follow-ups are all on main . Everything is tested without a
 network, against mock arrays. On December 27, 2026, T1 steps 1 to 5 and T6 steps 1 to 12 and 19 ran on one bench
-EC20, firmware 3.6.44 as reported for it in Epiphan Edge. Not run yet: tracking, T2, T3, T7, T8, and any real array.
+EC20, firmware 3.6.44 as shown on its Device Info page. Not run yet: tracking, T2, T3, T7, T8, and any real array.
 Until the default is decided, `ec20-steer` needs `--raw --port 1259` for this camera, plus `--timeout 5` to see a
 recall's completion. Results are in `docs/test-plan.md` and `docs/ec20-visca-findings.md`. The bench needs a Pearl Mini and
 an EC20 on one network you control, and the bench team in `.claude/agents/` runs each test (see `CLAUDE.md`).
