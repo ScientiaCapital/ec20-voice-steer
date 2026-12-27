@@ -23,7 +23,8 @@ source:
 #     flip_y: false
 #     height_m: 3.0       # the array's height above the floor
 #
-# `ec20-steer mock --source shure` plays an array with exactly this frame on this machine.
+# `ec20-steer mock --source shure` plays an array with exactly this frame on this machine, and
+# config.mock-shure.yaml is this file already set up for it.
 
 engine:
   home_preset: 0        # the wide shot, used on silence and when more than one talker is active

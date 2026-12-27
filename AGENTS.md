@@ -96,6 +96,8 @@ uv run ec20-steer --help
 | `docs/calibration.md` | How to make a region by standing in a spot and talking |
 | `docs/protocol-notes/` | Per array: what is documented, with its source, and what is unverified |
 | `config.example.yaml` | An example bridge config that runs with nothing on the bench |
+| `config.mock-shure.yaml` | The example config set up for `ec20-steer mock --source shure` on the same machine |
+| `scripts/review-checklist.sh` | Runs the review brief's checklist in one go. CI runs it on every PR |
 | `docs/test-plan.md` | The bench tests T1 to T7 and the open questions |
 | `.claude/agents/` | The bench team: runner, fact-checker, Edge observer, results scribe, rules reviewer (see `CLAUDE.md`) |
 | `.claude/hooks/` | Edge write guard and redaction (from the Edge Claude Kit), secrets hook |

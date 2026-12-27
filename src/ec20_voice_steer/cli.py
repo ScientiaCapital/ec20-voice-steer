@@ -45,7 +45,11 @@ def _preset(value: str) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    ap = argparse.ArgumentParser(prog="ec20-steer", description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(
+        prog="ec20-steer",
+        description="Steer an Epiphan EC20 from a ceiling microphone array, and test each piece on a bench. "
+        "Proof of concept: point it at a bench EC20 only.",
+    )
     ap.add_argument("--ip", help="EC20 address (default: EC20_STEER_IP from .env)")
     ap.add_argument("--port", type=int, help="VISCA over IP port (the EC20 uses 52381)")
     ap.add_argument("--timeout", type=float, help="seconds to wait for a reply")

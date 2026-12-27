@@ -14,12 +14,15 @@ says what was tested and how.
 - Issue templates for bug reports and bench results.
 - A review brief for the Epiphan reviewers, with the gates before any outside site.
 - This changelog.
+- `config.mock-shure.yaml` and `scripts/review-checklist.sh`, so the review brief's checklist runs as written, and a
+  CI job that runs it.
 
 ### Fixed
+- `ec20-steer --help` opens with a whole sentence.
 - The mock arrays no longer print a traceback when a client quits without closing the connection.
 
 ### Tested
-- 532 unit tests, no network. The REST client runs against a fake camera that issues a real Digest challenge.
+- Unit tests only, with no network. The REST client runs against a fake camera that issues a real Digest challenge.
 
 ### Changed
 - SECURITY.md names an Epiphan address as the contact.
