@@ -3,6 +3,8 @@ Copyright 2026 Epiphan Systems Inc.
 
 Licensed under the Apache License, Version 2.0 (see LICENSE).
 
+ec20-voice-steer is a proof of concept. It is not an officially supported Epiphan product.
+
 This product includes software from the Epiphan Edge Claude Kit (commit bcad720, after v1.1.5)
 (https://github.com/ScientiaCapital/epiphan-edge-claude-kit), Copyright (c) 2026 Tim Kipper, licensed under the
 MIT License:

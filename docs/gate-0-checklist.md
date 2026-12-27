@@ -15,7 +15,7 @@ Each reviewer fills in their own copy. Don't write a site, a customer or a perso
   ```
 
   The filter drops the documentation range `192.0.2.0/24`, loopback, and the unspecified and broadcast addresses. What is left should be placeholders only. On December 27, 2026 it printed nine lines: a version number in `.pre-commit-config.yaml`, the multicast group from Audio-Technica's manual in `docs/atnd1061-recipe.md`, two made-up addresses in `tests/hook-test.sh`, and the multicast and public-address test cases in `tests/test_cli.py` and `tests/test_shure.py`. Any other line needs an explanation
-- [ ] No customer, school, room or person names in the files, the commit messages or the pull requests. The one person named is the maintainer: as the package author in `pyproject.toml`, as the security contact in `SECURITY.md`, and in the Epiphan Edge Claude Kit's copyright line in `NOTICE`, which that license requires. Decide whether the first two stay or become a team address
+- [ ] No customer, school, room or person names in the files, the commit messages or the pull requests. The contact in `pyproject.toml` and `SECURITY.md` is support@epiphan.com. One person's name remains, in the Epiphan Edge Claude Kit's copyright line in `NOTICE`, which that license requires
 - [ ] Nothing about unannounced hardware or firmware, and no timing or alignment claim across devices
 - [ ] `.env`, bench logs, captures and local notes are gitignored and absent from the history
 
@@ -46,7 +46,7 @@ Each reviewer fills in their own copy. Don't write a site, a customer or a perso
 
 ## Positioning wording
 
-- [ ] "Proof of concept" and "not an officially supported Epiphan product" appear wherever the project is described. Today both are in the README and the review brief. The site tester guide says "a proof of concept, not an Epiphan product, and it isn't supported like one". [NOTICE](../NOTICE) has the copyright and trademark lines and neither phrase. Say whether the guide and NOTICE should carry the exact words
+- [ ] "Proof of concept" and "not an officially supported Epiphan product" appear wherever the project is described: the README, [NOTICE](../NOTICE) and the review brief. The site tester guide says "a proof of concept, not an Epiphan product, and it isn't supported like one". Say whether the guide should carry the exact words
 - [ ] The trademark line in the README is right
 - [ ] The Apache 2.0 license fits how Epiphan wants this shared
 - [ ] The README's first paragraph says what Epiphan is comfortable saying about the EC20
