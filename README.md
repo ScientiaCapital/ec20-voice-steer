@@ -25,11 +25,13 @@
 
 # ec20-voice-steer
 
-Voice-steered camera presets on an Epiphan EC20, with no tracking processor in the rack.
+Put an Epiphan EC20 back on the presenter from a ceiling microphone array's talker positions, with no tracking processor in the rack.
 
-A consulting AV designer asked whether a Dante ceiling microphone array, such as the Audio-Technica ATND1061DAN, can point an EC20 on its own. The array knows which zone a talker is in and can send a VISCA over IP preset recall when that changes. The EC20 takes VISCA over IP on UDP 52381, a port that can't be changed ([EC20 network settings](https://kb.epiphan.com/ec20/ec20-network-settings)). If the EC20 accepts the recall, the reference design is the array and the EC20, with nothing in between.
+A lecture room asked for a correction, not a replacement. When a camera's own tracking ends up on the wrong person, something has to put it back on the presenter without a human. A ceiling microphone array already knows where the person talking is. `ec20-steer run` reads those talker positions, decides which saved preset fits, and recalls that preset on the EC20. The bridge is this program on a small computer, so the room needs no tracking processor.
 
-Rooms are often specified today with a tracking processor whose only job is to turn "the audio says zone 2" into "camera, go to preset 2". If the array can tell the EC20 directly, that line item goes away. This repo tests whether the EC20's existing VISCA preset path is enough, with no firmware work.
+The recall is a VISCA over IP message. The EC20 takes Sony VISCA on port 52381, a port that can't be changed ([EC20 network settings](https://kb.epiphan.com/ec20/ec20-network-settings)). That page doesn't name the transport. `ec20-steer` uses UDP, and the first bench test checks it. Some arrays, such as the Audio-Technica ATND1061, can send that recall themselves and need no bridge ([recipe](docs/atnd1061-recipe.md)).
+
+This is a proof of concept. Everything is tested without hardware, against a fake camera and mock arrays. Nothing has run against a real EC20 or a real array yet. One open question decides whether the design works: does a recall hold while the camera's own tracking is on? That's T7 in the [test plan](docs/test-plan.md). The [review brief](docs/review-brief.md) says what is shown, what isn't, and how to check it in about 15 minutes.
 
 ## What it tests
 
@@ -55,7 +57,7 @@ Each row is written out in the [test plan](docs/test-plan.md), with a place for 
   </picture>
 </p>
 
-The laptop stand-in sends the same bytes the array would, so a pass on the bench carries over to a real array. Pearl Mini takes the EC20 in as a network source and records, and Epiphan Edge gives remote access to that recording. Neither step needs code.
+The diagram shows the camera side: whatever sends the recall, the EC20 gets the same VISCA message. An array that reports positions reaches the camera through the bridge in [Steering from talker position](#steering-from-talker-position). The laptop stand-in (`ec20-steer route`) sends the same bytes an array that sends VISCA itself would, so a pass on the bench carries over to that kind of array. Pearl Mini takes the EC20 in as a network source and records, and Epiphan Edge gives remote access to that recording. Neither step needs code.
 
 The EC20 also takes Dante audio in, two channels (one stereo pair), and has no Dante output ([EC20 feature list](https://kb.epiphan.com/ec20/ec20-feature-list)). Pearl Nano takes one RTSP or SRT source at a time, with audio embedded. T5 tests whether one array can both steer the camera and feed the room audio through it to a Pearl Nano, with no Dante adapter in the rack.
 
@@ -63,11 +65,22 @@ What's verified, what's a bench test, and what's still unknown is in [docs/ARCHI
 
 ## Quick start
 
-Requirements: Python 3.12 or newer and [uv](https://docs.astral.sh/uv/). CI runs on macOS and Linux. Windows isn't tested, and `route` reads keys with `termios`, which Windows doesn't have. You need a bench EC20 on the same network as your laptop. Don't point this at a camera in a room someone is using.
+Requirements: Python 3.12 or newer and [uv](https://docs.astral.sh/uv/). CI runs on macOS and Linux. Windows isn't tested, and `route` reads keys with `termios`, which Windows doesn't have.
+
+Start with nothing on the bench. These commands contact no camera and no array:
 
 ```bash
 git clone https://github.com/ScientiaCapital/ec20-voice-steer.git && cd ec20-voice-steer
 uv sync --group dev
+uv run pytest -q                   # unit tests, no network
+uv run ec20-steer --dry-run run --config config.example.yaml   # a scripted room, decisions printed, nothing sent
+```
+
+[Try it with nothing on the bench](#try-it-with-nothing-on-the-bench) puts a mock array in the path.
+
+The rest of this section needs a bench EC20 on the same network as your laptop. Don't point this at a camera in a room someone is using.
+
+```bash
 cp .env.example .env               # set EC20_STEER_IP to the bench EC20
 uv run ec20-steer doctor           # read-only preflight: camera, REST login, array port
 uv run ec20-steer version          # a safe first check: ACK or a timeout
@@ -110,8 +123,10 @@ uv run ruff check . && uv run ruff format --check .
 
 | Path | What it is |
 |---|---|
-| `src/ec20_voice_steer/` | The package: VISCA over IP, the zone router, settings, and the `ec20-steer` command |
+| `src/ec20_voice_steer/` | The package: the VISCA over IP and REST clients, the position bridge with its array sources and mock arrays, the zone router, settings, and the `ec20-steer` command. [AGENTS.md](AGENTS.md) maps each file |
+| `config.example.yaml` | An example bridge config that runs with nothing on the bench |
 | `docs/test-plan.md` | The bench tests and the open questions |
+| `docs/ARCHITECTURE.md` | What is verified, what is a bench test, and what is unknown |
 | `docs/review-brief.md` | What is shown and what isn't, how to check it, and the gates before any outside site |
 | `docs/troubleshooting.md` | What each error means and what to check |
 | `docs/site-tester-guide.md` | What a site's AV person needs to know before testing it in a room |
@@ -141,7 +156,7 @@ The decision engine doesn't know which array it is listening to. It matches each
 
 | Array | How it is read | State |
 |---|---|---|
-| Shure MXA925 | Command strings on TCP 2202, positions in centimeters | Built against a mock array. Not run on an array. Written from the MXA920 document, so unverified for the MXA925 |
+| Shure MXA925 | Command strings on TCP 2202, positions in centimeters | Built against a mock array. Not run on an array. Written from Shure's MXA920 command strings, and checked against the MXA925 page for the talker position commands |
 | Nureva HDL310 and HDL410 | Local REST API with Server-Sent Events, positions in millimeters | Decoding built against a mock stream. Can't sign in yet |
 | Yamaha RM-CG | Remote control protocol on TCP 49280, beam angles | Connects and keeps the meter running. No parser yet, so no positions |
 | Sennheiser TeamConnect Ceiling 2 | Sennheiser Sound Control on UDP 45, beam angles | Built against a mock array. Not run on an array |
@@ -256,7 +271,7 @@ To rebuild the README art after a change, run `python3 scripts/build_readme_art.
 
 ## Status
 
-Proof of concept. Built: the VISCA over IP client, the zone router with its debounce, the key and mic stand-ins, the fake EC20 listener, the position bridge with its decision engine, and the array adapters listed above with their mock arrays, all tested without a network. Not yet done: any run against a real EC20 or a real array. The Nureva adapter can't sign in yet, and the Yamaha adapter has no parser yet. Next steps: T1 and T6 on a bench EC20, then T2 with the back and forth rows, then an array.
+Proof of concept. Built: the VISCA over IP client, the REST client, the `doctor` preflight, the zone router with its debounce, the key and mic stand-ins, the fake EC20 listener, the position bridge with its decision engine, and the array adapters listed above with their mock arrays, all tested without a network. Not yet done: any run against a real EC20 or a real array. The Nureva adapter can't sign in yet, and the Yamaha adapter has no parser yet. The bridge recalls a preset when the talker changes region. It doesn't yet notice a camera that has drifted while the talker stays put. Next steps: T1, T2, T6, T7, and T8 on a bench EC20, then an array.
 
 ## License
 
