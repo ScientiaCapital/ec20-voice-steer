@@ -1,0 +1,29 @@
+name: Bench result
+description: What a row of the test plan showed on a real camera or array.
+labels: [bench]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        One row per issue. Leave out camera addresses, room names and people's names. Write `<bench EC20>` for the camera.
+  - type: input
+    id: row
+    attributes:
+      label: Test plan row
+      description: For example, T6 step 5, or T8 step 3.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What you ran and what came back
+      description: Paste the command and the output.
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Firmware versions and date
+      description: EC20, and the array or encoder if one was involved.
+    validations:
+      required: true

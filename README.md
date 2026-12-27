@@ -1,0 +1,265 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.svg">
+    <img alt="Epiphan ec20-voice-steer: the ceiling mic array points the EC20, with no tracking processor in between" src="docs/assets/banner-light.svg" width="720">
+  </picture>
+</p>
+
+<p align="center">
+  <a href="https://github.com/ScientiaCapital/ec20-voice-steer/actions/workflows/ci.yml"><img alt="ci" src="https://github.com/ScientiaCapital/ec20-voice-steer/actions/workflows/ci.yml/badge.svg"></a>
+  <img alt="Python 3.12+" src="https://img.shields.io/badge/python-3.12%2B-blue">
+  <a href="LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache%202.0-blue"></a>
+  <img alt="Status: proof of concept" src="https://img.shields.io/badge/status-proof%20of%20concept-lightgrey">
+</p>
+
+<p align="center">
+  <a href="#what-it-tests">What it tests</a> ·
+  <a href="#how-it-fits-together">How it fits together</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="docs/review-brief.md">Review brief</a> ·
+  <a href="docs/site-tester-guide.md">Site tester guide</a> ·
+  <a href="docs/troubleshooting.md">Troubleshooting</a> ·
+  <a href="docs/test-plan.md">Test plan</a> ·
+  <a href="SECURITY.md">Security</a>
+</p>
+
+# ec20-voice-steer
+
+Voice-steered camera presets on an Epiphan EC20, with no tracking processor in the rack.
+
+A consulting AV designer asked whether a Dante ceiling microphone array, such as the Audio-Technica ATND1061DAN, can point an EC20 on its own. The array knows which zone a talker is in and can send a VISCA over IP preset recall when that changes. The EC20 takes VISCA over IP on UDP 52381, a port that can't be changed ([EC20 network settings](https://kb.epiphan.com/ec20/ec20-network-settings)). If the EC20 accepts the recall, the reference design is the array and the EC20, with nothing in between.
+
+Rooms are often specified today with a tracking processor whose only job is to turn "the audio says zone 2" into "camera, go to preset 2". If the array can tell the EC20 directly, that line item goes away. This repo tests whether the EC20's existing VISCA preset path is enough, with no firmware work.
+
+## What it tests
+
+| Test | Question | State |
+|---|---|---|
+| T1 | Does the EC20 accept a VISCA over IP preset recall from any sender on the network? | Built, not yet run on a real EC20 |
+| T2 | Does zone to preset routing work, including two talkers going back and forth? | Built with a laptop standing in for the array |
+| T3 | Does Pearl Mini record the shot changes, and can Epiphan Edge share the clip? | Bench test, no code needed |
+| T4 | Does a real ceiling array do the same thing? | Waiting on an array |
+| T5 | Can the EC20 bring the array's Dante audio to a Pearl Nano, which has no Dante input? | Bench test |
+| T6 | What does the EC20 do with each VISCA message: with and without the header, across the preset range, and while tracking is on? | Built, not yet run on a real EC20 |
+| T7 | Can the EC20's own Zone tracking hold the shot on the front of a room, alone or together with voice steering? | Bench test |
+| T8 | Does the EC20's REST API switch tracking, read the camera's position, and recall presets like VISCA does? | Built, not yet run on a real EC20 |
+
+Each row is written out in the [test plan](docs/test-plan.md), with a place for the results.
+
+## How it fits together
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/architecture-dark.svg">
+    <img alt="A ceiling microphone array, or a laptop standing in for it, sends a VISCA over IP preset recall to the EC20 on UDP 52381. Pearl Mini records the EC20 over NDI or RTSP and Epiphan Edge shares the clip. A bench test also sends Dante audio from the array into the EC20 and on to Pearl Nano over RTSP or SRT." src="docs/assets/architecture-light.svg" width="880">
+  </picture>
+</p>
+
+The laptop stand-in sends the same bytes the array would, so a pass on the bench carries over to a real array. Pearl Mini takes the EC20 in as a network source and records, and Epiphan Edge gives remote access to that recording. Neither step needs code.
+
+The EC20 also takes Dante audio in, two channels (one stereo pair), and has no Dante output ([EC20 feature list](https://kb.epiphan.com/ec20/ec20-feature-list)). Pearl Nano takes one RTSP or SRT source at a time, with audio embedded. T5 tests whether one array can both steer the camera and feed the room audio through it to a Pearl Nano, with no Dante adapter in the rack.
+
+What's verified, what's a bench test, and what's still unknown is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Quick start
+
+Requirements: Python 3.12 or newer and [uv](https://docs.astral.sh/uv/). CI runs on macOS and Linux. Windows isn't tested, and `route` reads keys with `termios`, which Windows doesn't have. You need a bench EC20 on the same network as your laptop. Don't point this at a camera in a room someone is using.
+
+```bash
+git clone https://github.com/ScientiaCapital/ec20-voice-steer.git && cd ec20-voice-steer
+uv sync --group dev
+cp .env.example .env               # set EC20_STEER_IP to the bench EC20
+uv run ec20-steer doctor           # read-only preflight: camera, REST login, array port
+uv run ec20-steer version          # a safe first check: ACK or a timeout
+uv run ec20-steer save 1           # save the current position as preset 1
+# move the camera in the EC20 web interface, then
+uv run ec20-steer save 2
+uv run ec20-steer recall 1         # the camera should move back
+uv run ec20-steer route            # keys 1 to 9 are zones, 0 is wide, q quits
+```
+
+`save` overwrites a preset on the camera. `route --mic` uses a crude laptop mic level trigger instead of keys, and needs `uv sync --extra mic`. Zones and the debounce are in `src/ec20_voice_steer/zones.default.json`, and `route --config` takes your own file.
+
+The EC20 also has an HTTP REST API, from Epiphan's EC20 REST API spec. It isn't a kb.epiphan.com page, so every call is a bench test ([T8](docs/test-plan.md)). Put the camera's administrator login in `.env` as `EC20_STEER_USER` and `EC20_STEER_PASSWORD`, then:
+
+```bash
+uv run ec20-steer tracking status            # read the tracking settings. Read this before writing
+uv run ec20-steer tracking on --mode zone    # switch tracking, then print what the camera reports
+uv run ec20-steer rest-position              # read pan, tilt and zoom
+uv run ec20-steer rest-recall 1              # recall a preset over REST
+uv run ec20-steer rest-save 2                # overwrites preset 2, with no undo
+```
+
+To see what a ceiling array sends before it ever reaches the camera, run the laptop as a fake EC20:
+
+```bash
+uv run ec20-steer listen           # decode each VISCA packet on UDP 52381, answer like a camera
+```
+
+Point the array's camera control target at the laptop. Each packet is printed and decoded, flagged when it has no VISCA over IP header, an unrecognized message, or a sequence jump, and compared byte for byte with what `ec20-steer` sends. The listener answers only requests it recognizes, and each line says what it sent back. `listen --no-reply` decodes without answering, and `listen --port N` picks another port. `listen` reads nothing from `.env` and sends nothing to a camera. By default it binds 127.0.0.1, so only this machine can reach it. To hear an array, pass `listen --bind` with the laptop's bench network address (or `0.0.0.0` for every interface). It then answers any sender that can reach that address, so run it on the bench network, from the repo root so `docs/run.log` stays gitignored.
+
+The camera address must be one IP address, not a host name. Multicast, broadcast and unspecified addresses are refused. A public (non-private) address is refused unless you pass `--allow-public`. Each reply is matched to its request by sequence number, and a reply with another number is dropped.
+
+To work on the code without a camera:
+
+```bash
+uv run pytest -q                   # unit tests, no network
+bash tests/hook-test.sh            # Edge write guard, redaction and secrets hook
+uv run ruff check . && uv run ruff format --check .
+```
+
+| Path | What it is |
+|---|---|
+| `src/ec20_voice_steer/` | The package: VISCA over IP, the zone router, settings, and the `ec20-steer` command |
+| `docs/test-plan.md` | The bench tests and the open questions |
+| `docs/review-brief.md` | What is shown and what isn't, how to check it, and the gates before any outside site |
+| `docs/troubleshooting.md` | What each error means and what to check |
+| `docs/site-tester-guide.md` | What a site's AV person needs to know before testing it in a room |
+| `docs/assets/`, `scripts/build_readme_art.py` | The README banner and diagram, built from Epiphan Brand colors and the official logos |
+| `.claude/settings.json`, `.claude/hooks/` | Edge write guard, redaction and secrets hooks for Claude Code |
+| `tests/` | Unit tests and the hook and permission tests, with redaction cases shared with Fleetwatch |
+| `.env.example` | The settings `ec20-steer` reads. Copy it to `.env`, which is gitignored |
+| `AGENTS.md`, `CONTRIBUTING.md` | The rules for AI assistants and for people. They're the same rules |
+
+## Trying it in a real room
+
+If a site has agreed to test this, give their AV person the [site tester guide](docs/site-tester-guide.md). It says what the program changes on the array and the camera, what we need to know in advance, and how to put everything back. The order of work for the visit is in the [site run sheet](docs/site-run-sheet.md).
+
+## Steering from talker position
+
+Some arrays can't send a camera command themselves, but they do report where the talker is. `ec20-steer run` reads those positions, decides which preset fits, and recalls it on the EC20. There is still no tracking processor in the rack: the bridge is this program on a small computer.
+
+```text
+ceiling array   ->   position source   ->   decision engine   ->   steerer   ->   EC20
+or a mock array      one event shape        regions, dwell,        or a dry       VISCA over IP
+                     for every array        hysteresis, silence    run            preset recall
+```
+
+The decision engine doesn't know which array it is listening to. It matches each position to a region, waits for the talker to stay there (dwell), keeps them in their region until they are clearly outside it (hysteresis), and goes to the wide shot on silence or when more than one person is talking. It also limits how often it recalls a preset.
+
+### Arrays
+
+| Array | How it is read | State |
+|---|---|---|
+| Shure MXA925 | Command strings on TCP 2202, positions in centimeters | Built against a mock array. Not run on an array. Written from the MXA920 document, so unverified for the MXA925 |
+| Nureva HDL310 and HDL410 | Local REST API with Server-Sent Events, positions in millimeters | Decoding built against a mock stream. Can't sign in yet |
+| Yamaha RM-CG | Remote control protocol on TCP 49280, beam angles | Connects and keeps the meter running. No parser yet, so no positions |
+| Sennheiser TeamConnect Ceiling 2 | Sennheiser Sound Control on UDP 45, beam angles | Built against a mock array. Not run on an array |
+| Audio-Technica ATND1061 | Not read. It sends VISCA over IP itself | No adapter. See the [recipe](docs/atnd1061-recipe.md) |
+
+Each array has a note in [docs/protocol-notes](docs/protocol-notes) that says what is documented and where, what is unverified, and what is missing.
+
+### Try it with nothing on the bench
+
+`config.example.yaml` reads a scripted scenario, so this needs no array and no camera. With `--dry-run` no camera is contacted, and each decision is printed.
+
+```bash
+uv run ec20-steer --dry-run run --config config.example.yaml
+```
+
+To put a mock array in the path, run one in a second terminal and point the bridge at this machine:
+
+```bash
+uv run ec20-steer mock --source shure --scenario question
+EC20_STEER_SOURCE_HOST=127.0.0.1 uv run ec20-steer --dry-run run --config config.yaml
+```
+
+Here `config.yaml` is a copy of the example with `source.type: shure` and the `frame` from the comment in that file. The scenarios are `walk`, `question`, `two-talkers`, and `silence`. Without `--dry-run`, `run` sends each recall to the camera in `.env`. Use a bench EC20 only.
+
+### Config reference
+
+The config file holds the source type, the thresholds, and the regions. It holds no addresses and no credentials. Those stay in `.env`.
+
+| Key | Default | What it does |
+|---|---|---|
+| `source.type` | none | `scenario`, `replay`, `shure`, `nureva`, `yamaha`, or `sennheiser` |
+| `source.scenario` | none | Which script the `scenario` source plays |
+| `source.capture` | none | Which capture file the `replay` source plays |
+| `source.rate_ms` | 200 | How often the array should report, for arrays that let the reader choose |
+| `source.force_rate` | false | Use `source.rate_ms` even when the array is already reporting at a rate of its own |
+| `source.restore_rate` | true | Put the array's own report rate back when disconnecting, for arrays whose rate setting persists |
+| `source.frame` | at the origin | Where the array is in the room: `offset_x_m`, `offset_y_m`, `rotation_deg`, `flip_x`, `flip_y`, `height_m` |
+| `engine.home_preset` | 0 | The wide shot |
+| `engine.dwell_ms` | 800 | A talker must stay in a new region this long before the shot changes |
+| `engine.hysteresis_m` | 0.3 | A talker stays in their region until this far outside it, for boxes and polygons |
+| `engine.hysteresis_deg` | 5.0 | The same margin for sectors |
+| `engine.silence_ms` | 5000 | With no talker in any region for this long, go home |
+| `engine.crosstalk_ms` | 1500 | Talkers trading between regions inside this window count as more than one talker. 0 turns it off |
+| `engine.cooldown_ms` | 0 | After leaving a preset, wait this long before returning to it. Home is exempt |
+| `engine.min_interval_ms` | 1000 | At least this long between any two recalls |
+| `engine.min_level_db` | none | Ignore events quieter than this, when the array reports a level |
+| `engine.require_voice` | false | Ignore events the array marks as not speech |
+
+A region has a `name`, a `preset` from 0 to 254, and a `shape`. It can also have its own `dwell_ms`, which replaces the engine's for that region, and a `priority`. When people in different regions talk at once, the region with the highest priority keeps the shot. With equal priorities, which is the default, the engine goes home.
+
+The shapes:
+
+| Shape | Keys | For |
+|---|---|---|
+| `box` | `x: [low, high]`, `y: [low, high]`, and `z` if height matters | Arrays that report positions |
+| `polygon` | `points: [[x, y], ...]` | Arrays that report positions |
+| `sector` | `azimuth: [from, to]`, which may pass through 0, and `elevation` if needed | Arrays that report angles |
+
+The defaults are starting values. None has been tuned on a bench.
+
+### Calibration
+
+`ec20-steer calibrate` makes a region from where someone stands: one person stands in a spot and talks, and the command writes a region around the positions the array reports. The walkthrough is in [docs/calibration.md](docs/calibration.md). `ec20-steer watch` is the live view that goes with it: it prints each position, the region it falls in, and each decision the bridge would make, and it contacts no camera.
+
+### Capture and replay
+
+`ec20-steer capture` records what an array reports to a file, and the `replay` source plays that file back with the same gaps between events. One recording from a real room can then be run again as often as needed, to tune the thresholds or to check a change, with no array and no camera.
+
+```bash
+uv run ec20-steer capture --config config.yaml --out captures/room.capture.jsonl
+```
+
+`run` and `watch` take `--capture FILE` as well, which records over the same connection that steers. Use that in a real room. A second reader on the same array from the same machine is refused. A capture file that already holds events isn't added to unless `--append` is given.
+
+To play it back, set `source.type: replay` and `source.capture` to the file, then run the bridge with `--dry-run`. A capture from a Shure array is read again from the array's own text, through the `frame` in the config file at the time of the replay. So if the frame turns out to be wrong, correct it and replay. There is no need to record again.
+
+A capture holds positions and angles, and no audio. It can still say where people stood in a real room, so `captures/` and `*.capture.jsonl` are gitignored. Commit one as a test fixture only after checking it by hand.
+
+### What a site needs to provide
+
+For every array:
+
+- The array's address and, where it has one, a sign-in. Both go in `.env`, never in a tracked file
+- The array's firmware version
+- A floor plan with the array's position and the spots that should each get a camera preset
+- The EC20 presets stored for those spots, and which preset is the wide shot
+
+Each array adds a few things of its own:
+
+| Array | Also needed | Full list |
+|---|---|---|
+| Shure MXA925 | Whether Optimize tracking is used and which array is the reporter, the ceiling height set in Designer, whether the array is square or round, and which way its LED bar points | [shure.md](docs/protocol-notes/shure.md) |
+| Nureva HDL310 and HDL410 | The HDL model, a room layout checked in the Nureva app, and which way the primary bar faces | [nureva.md](docs/protocol-notes/nureva.md) |
+| Yamaha RM-CG | Firmware 2.0.0 or later, and how the array is mounted | [yamaha.md](docs/protocol-notes/yamaha.md) |
+| Sennheiser TeamConnect Ceiling 2 | The mounting height, how the orientation is set, and any SSC password | [sennheiser.md](docs/protocol-notes/sennheiser.md) |
+
+## Working with Claude Code and Epiphan Edge
+
+The project folder includes the same safety hooks as the [Epiphan Edge Claude Kit](https://github.com/ScientiaCapital/epiphan-edge-claude-kit). Reads run without asking. Every Edge write asks first. Stream keys and passwords are replaced with a placeholder before Claude sees them, and bypass mode is off. `EPIPHAN_READ_ONLY=1 claude` blocks every Edge write outright.
+
+VISCA commands go straight to the camera and don't pass through Epiphan Edge, so the Edge write guard doesn't cover them. The trust model and known limits are in [SECURITY.md](SECURITY.md).
+
+## Data handling
+
+Bench runs can name rooms, people, and camera addresses. None of that belongs in this repository. `docs/run.log`, where `route` appends each recall, is gitignored, and so is `.env`. Tests use the documentation address range `192.0.2.0/24` and run without a network.
+
+## Development
+
+Python 3.12, uv, ruff, and pytest. Work on a branch and open a pull request with the commands you ran and their output. Commit messages follow Conventional Commits. CI runs lint, tests on Linux and macOS, the hook and permission tests, and a gitleaks scan of the full history. Main needs a second reviewer.
+
+To rebuild the README art after a change, run `python3 scripts/build_readme_art.py`.
+
+## Status
+
+Proof of concept. Built: the VISCA over IP client, the zone router with its debounce, the key and mic stand-ins, the fake EC20 listener, the position bridge with its decision engine, and the array adapters listed above with their mock arrays, all tested without a network. Not yet done: any run against a real EC20 or a real array. The Nureva adapter can't sign in yet, and the Yamaha adapter has no parser yet. Next steps: T1 and T6 on a bench EC20, then T2 with the back and forth rows, then an array.
+
+## License
+
+Copyright 2026 Epiphan Systems Inc. Licensed under the [Apache License 2.0](LICENSE); see [NOTICE](NOTICE) for third-party components.
+
+ec20-voice-steer is not an officially supported Epiphan product. Epiphan, Epiphan Edge, Pearl, Pearl Mini, Pearl Nano, and EC20 are trademarks of Epiphan Systems Inc. Dante is a trademark of Audinate. Audio-Technica, Shure, Nureva, Yamaha, Sennheiser, and Q-SYS are trademarks of their owners.

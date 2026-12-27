@@ -1,0 +1,28 @@
+name: Bug report
+description: Something in ec20-steer behaves differently from what the docs say.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Leave out camera addresses, room names, people's names, stream keys and passwords. Write `<bench EC20>` for the camera.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: The command you ran and what it printed.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: ec20-steer version, EC20 firmware, array model and firmware, Python version, operating system.
+    validations:
+      required: true

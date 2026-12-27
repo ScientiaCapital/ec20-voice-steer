@@ -1,0 +1,88 @@
+# Review brief
+
+For the Epiphan engineering and product reviewers of ec20-voice-steer. It says what this repository is, what has and
+hasn't been shown to work, how to check it yourself in about fifteen minutes, what we ask you to decide, and when you
+hear about testing, especially testing with an outside site.
+
+The repository is a proof of concept, copyrighted to Epiphan Systems Inc. and not an officially supported Epiphan
+product ([NOTICE](../NOTICE)). Anything an outside site sees represents Epiphan, so nothing goes to a site before the
+reviewers have signed off at gate 0 below.
+
+## What it is
+
+A small program that reads talker positions from a ceiling microphone array and recalls a saved preset on an EC20, so
+the camera goes back to the presenter without a human and without a tracking processor. It also has bench commands for
+the EC20's VISCA over IP and REST interfaces. [README](../README.md) and [ARCHITECTURE](ARCHITECTURE.md) have the detail.
+
+## What is shown, and what isn't
+
+| Area | State | Evidence |
+|---|---|---|
+| VISCA over IP client, zone router | Works against a fake camera | Unit tests. Not run on an EC20 |
+| Position bridge: engine, regions, calibrate, capture, replay | Works against mock arrays | Unit tests and `ec20-steer run --dry-run` on a scripted scenario |
+| Shure MXA source | Built from Shure's published command strings. Not run on an array | [protocol note](protocol-notes/shure.md) |
+| Sennheiser, Nureva, Yamaha sources | Partly built. Not run on an array | [protocol notes](protocol-notes/) |
+| EC20 REST client | Built from Epiphan's EC20 REST API spec, which is not a kb page. Not run on a camera | [test plan T8](test-plan.md) |
+| What the EC20 does with each VISCA message | Unknown until the bench runs | [test plan T6](test-plan.md), [findings](ec20-visca-findings.md) |
+| Whether a recall holds while the camera's tracking is on | Unknown. It decides whether the design works | [test plan T7](test-plan.md) |
+
+Nothing in this repository has run against a real EC20 or a real array. The product claims in the docs cite
+kb.epiphan.com page ids, or are marked as bench tests.
+
+## Check it yourself
+
+About fifteen minutes, on a laptop with Python 3.12 and [uv](https://docs.astral.sh/uv/). None of it needs a camera.
+
+```bash
+uv sync --group dev
+uv run pytest -q                       # unit tests, no network
+bash tests/hook-test.sh                # Edge write guard, redaction, secrets hook, permission rules
+uv run ruff check . && uv run ruff format --check .
+uv run ec20-steer --help
+uv run ec20-steer --dry-run run --config config.example.yaml     # a scripted room, decisions printed, nothing sent
+uv run ec20-steer mock --source shure --scenario question        # in one terminal: a mock Shure array
+EC20_STEER_SOURCE_HOST=127.0.0.1 uv run ec20-steer watch --config config.yaml   # in another: see positions and decisions
+```
+
+For the last pair, `config.yaml` is a copy of `config.example.yaml` with `source.type: shure` and the `frame` from the
+comment in that file. `watch` contacts no camera.
+
+## What we ask you to review
+
+1. Cleanliness. No customer, school, person or room names, no camera addresses, no unannounced product details, in
+   any file. [CONTRIBUTING](../CONTRIBUTING.md) and [AGENTS.md](../AGENTS.md) list the rules.
+2. Claims. Every Epiphan product statement against kb.epiphan.com, and the REST material against what engineering
+   considers the spec of record.
+3. Safety. What the program can do to a camera and to an array: [SECURITY.md](../SECURITY.md) has the trust model,
+   and [the site tester guide](site-tester-guide.md) says what a site is told.
+4. Positioning. The words "proof of concept" and "not an officially supported Epiphan product" wherever the project
+   is described, and whether the Apache 2.0 license and the repository's home fit how Epiphan wants it shared.
+5. Whether it works: run the commands above, and read the diffs of anything you care about. Main takes changes only
+   through pull requests, and CI runs lint, unit tests on macOS and Linux, the hook tests, and a secrets scan.
+
+## Decisions we need from you
+
+- Where the repository lives. It should be in an Epiphan organization, with the maintainers named as owners.
+- Who reviews pull requests for main, and who may approve sharing with an outside site.
+- Whether the REST spec is final, and whether it may be cited and used as it is. Its examples disagree on a few value
+  names, so engineering's answer goes into T8.
+- What an outside site may be promised: a test, no support, and no firmware change.
+- Where the reviewers hear about testing: an email list or a chat channel, agreed up front.
+
+## Gates and who is told
+
+| Gate | What has to be true | Who signs off | Who is told |
+|---|---|---|---|
+| 0. Before any outside share | Repository reviewed as above. CI green on main. Site tester guide read | Both reviewers | Both, with this brief |
+| 1. Bench on Epiphan's own devices | T1, T2, T6 steps 1 to 13, T8 steps 1 to 5 and T7 run, with results and firmware versions in the docs | Maintainer. Reviewers read the summary | Both, a short note after each test group. Immediately if a camera misbehaves |
+| 2. Before a site visit | `ec20-steer doctor` passes on the bench. The mock-array scenarios and a replayed capture behave. The site's answers to the tester guide's questions are in. A written plan to put the camera and the array back as found | Both reviewers | Both, before any date is confirmed with the site |
+| 3. At the site | The camera and sandbox are named out loud first. [Site run sheet](site-run-sheet.md) followed. Every session recorded with `--capture` | Maintainer on site | Both, a debrief within one working day of each session |
+| 4. After the site | Findings go into the docs with no site name. A decision to continue, change or stop | Both reviewers | Both, and the site is told what was learned |
+
+A bench result that says the recall doesn't hold while tracking is on changes the design, not just the numbers, so the
+reviewers hear about it the same day.
+
+## What stays out of this repository
+
+Names of sites, people and rooms, camera and array addresses, serial numbers, recordings and captures from a real
+room, and anything unannounced. Notes from a site visit live in an untracked file, and captures are gitignored.

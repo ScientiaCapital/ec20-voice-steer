@@ -1,0 +1,241 @@
+# Test plan
+
+Fill in as you go. Each row answers one question. Use a bench EC20 only, and keep its IP address in `.env`, not in this file.
+
+## T1: The EC20 accepts VISCA over IP from a third-party sender
+
+| Step | Command | Expected | Result | Notes |
+|---|---|---|---|---|
+| 1 | `uv run ec20-steer version` | ACK or completion, not a timeout | | Confirms UDP 52381 is open |
+| 2 | `uv run ec20-steer save 1` at position A | ACK | | |
+| 3 | Move the camera in the web interface, then `uv run ec20-steer save 2` | ACK | | |
+| 4 | `uv run ec20-steer recall 1` | The camera returns to A | | Time the move in ms |
+| 5 | `uv run ec20-steer recall 2` | The camera goes to B | | |
+| 6 | Recall while auto tracking is on | Does the preset win, or does tracking take over? | | Tells a designer whether both can run in one room |
+
+## T2: Zone to preset routing with the array stand-in
+
+Run `uv run ec20-steer route`. Each recall is appended to `docs/run.log`, which is gitignored.
+
+| Step | Expected | Result |
+|---|---|---|
+| Keys 1–4 | The camera hits presets 1–4, and the debounce holds under 1.5 s | |
+| Key 0 | Wide shot | |
+| Back and forth, slow: keys 1, 2, 1, 2 with 3 s between presses | Every press moves the camera, and it ends on preset 2 | |
+| Back and forth, fast: keys 1, 2, 1, 2 with about 0.5 s between presses | The debounce drops the presses inside 1.5 s, and the camera doesn't thrash. Note which preset it ends on | |
+| Back and forth, then quiet: key 1, key 2 within 1 s, then nothing | Today the router drops the key 2 event, so the camera stays on preset 1 while zone 2 is the last talker. Note whether that's acceptable or whether a dropped zone should be recalled when the debounce ends | |
+| Mic mode (`route --mic`) | Loud is preset 1, quiet is preset 2, with no thrash | |
+
+## T3: Pearl Mini and Epiphan Edge
+
+| Step | Expected | Result |
+|---|---|---|
+| Pearl Mini takes the EC20 in over NDI or RTSP | The source is live in a channel | |
+| Record a 60 s run of T2, including the back and forth rows | The clip shows a shot change on each zone event | |
+| Get the clip from Epiphan Edge | A link to share | |
+
+## T4: A real ATND1061DAN (when one is available)
+
+Check the array against the laptop first, so nothing moves until its packets look right. The EC20 takes Sony VISCA on UDP 52381, and the port can't be changed (kb: ec20/ec20-network-settings).
+
+| Step | Expected | Result |
+|---|---|---|
+| Run `uv run ec20-steer listen --bind` with the laptop's bench network address (it binds 127.0.0.1 without one) and point the array's camera control target at that address, port 52381 | Each zone event shows up as a decoded packet | |
+| Talk in zone 1, then zone 2 | `preset recall` lines carry the label `same bytes as ec20-steer` | |
+| Read the preset numbers | Note which byte the array's preset 1 sends. Audio-Technica's manual says the byte is the preset number minus 1, so `00`. Then check on the camera, in the next part of T4, which EC20 preset that byte recalls | |
+| Set Talk To Recall Preset and the Silent Setting in Digital Microphone Manager, then talk briefly and stay quiet | Note whether a short utterance is held back by the array, and whether a quiet room sends a home recall. Compare with the router's debounce and home in the back and forth rows | |
+| Watch for `!` lines | No missing header, no unrecognized message, and no sequence jumps. Note any that appear. Whether the EC20 accepts them is checked on the camera next | |
+| Leave the room quiet | Note what the array sends, if anything, for a home or default shot | |
+| Run `listen --no-reply` | Note whether the array waits for, retries without, or ignores the camera's replies | |
+
+Then move the array to the real camera:
+
+- Point the array's camera control target at the EC20's IP address, port 52381, VISCA over IP
+- Map the array's zones to presets 1–6 in A-T Digital Microphone Manager
+- Run T2 and T3 again with people talking in the room, including two people trading short lines
+
+## T5: The EC20 brings Dante audio to a Pearl Nano
+
+Pearl Nano has no Dante input. The EC20 takes Dante audio in (two channels, one stereo pair) and has no Dante output (kb: ec20/ec20-feature-list). Its audio input can be set to Line In, the built-in microphones, or Dante, and Dante needs the free license activated in Audinate Activator first (kb: ec20/ec20-audio-configuration). Pearl Nano takes one network source at a time, RTSP or SRT, with audio embedded (kb: pearl-nano/pearl-nano-av-inputs, pearl-nano/pearl-nano-tech-specs). If this works, a room with Dante ceiling mics streams from Pearl Nano with no Dante adapter in between.
+
+Bench Dante source: the ceiling array if one is available, or any Dante mic, mixer, or a laptop running Dante Virtual Soundcard.
+
+| Step | Expected | Result | Notes |
+|---|---|---|---|
+| 1 | Activate the EC20 Dante license, route the Dante source to the EC20 in Dante Controller, set Input Type to Dante | The audio meter in the EC20 web interface moves when someone talks | |
+| 2 | Add the EC20 to Pearl Nano as an RTSP source | Video and Dante audio arrive together, and the Pearl Nano audio meter moves | Documented path |
+| 3 | Repeat with SRT instead of RTSP | Same as step 2 | Note any difference in delay |
+| 4 | Connect EC20 HDMI to Pearl Nano instead, with the Dante source talking | Unknown in the docs. A first informal try reported that the Dante audio arrived over HDMI. Repeat it and confirm the Pearl Nano audio meter moves | Write down the EC20 and Pearl Nano firmware and the date |
+| 4a | Repeat step 4 with the EC20 SDI output | The docs don't say whether SDI carries it either | |
+| 4b | With step 4 working, change the EC20 Input Type to Line In, then back to Dante | The audio follows the setting, so the meter proves which source it is hearing | Rules out the built-in microphones |
+| 5 | Stream from Pearl Nano to a test endpoint and record locally | The stream and the recording carry the Dante audio | |
+| 6 | Run T2 at the same time, with the array steering the camera | Shots change on each zone event and the audio stays continuous | Watch lip sync and note it, but don't claim it in docs |
+| 7 | Watch the Pearl Nano in Epiphan Edge | The device and its recording show in Edge | |
+| 8 | Route the array's single mixed output to the EC20 in Dante Controller: for a Shure MXA array the automix output, for an ATND1061DAN set Dante Tx#6 to Automix and use CH6/AutoMix, for a Sennheiser TeamConnect Ceiling 2 the output that carries the room mix | Expected, not yet confirmed: the EC20 meter moves, with no mixer in between. Note whether one channel fills both sides of the stereo pair | Sources: Shure MXA925 guide (Dante channels), ATND1061 user manual v9 (Dante channel list), TeamConnect Ceiling 2 firmware 1.6.4 release notes. The Sennheiser channel assignment isn't read yet |
+
+## T6: What the EC20 does with each VISCA message
+
+The Epiphan pages list Sony VISCA on port 52381, which can't be changed (kb: ec20/ec20-network-settings), and VISCA over IP as a network control (kb: ec20/ec20-technical-specifications). They don't name the transport, and `ec20-steer` uses UDP. They don't list the VISCA messages, so every row here is a question. Write the date and the firmware version beside the results. Findings go in `docs/ec20-visca-findings.md`, and measured times stay in the Notes cells here.
+
+`save` overwrites a preset with no undo. Run a `save` row only on a preset number the maintainer named for this test.
+
+### Header, replies, and sequence numbers
+
+| Step | Command | Expected | Result | Notes |
+|---|---|---|---|---|
+| 1 | `uv run ec20-steer version` | A reply. Note ACK, completion, or both, and the raw hex | | The framing `ec20-steer` has always used |
+| 2 | `uv run ec20-steer --raw version` | Unknown. A reply means the EC20 accepts VISCA with no VISCA over IP header on UDP 52381 | | |
+| 3 | `uv run ec20-steer --raw recall N` on a saved preset | Unknown. Note whether the camera moves and what it replies | | |
+| 4 | `uv run ec20-steer recall N`, twice in a row | Note whether the second command (a new connection, sequence number 1 again after a reset) is answered | | Tells an array maker whether a sequence reset is needed |
+
+### Preset recall, save, pan and tilt, and inquiry
+
+| Step | Command | Expected | Result | Notes |
+|---|---|---|---|---|
+| 5 | `uv run ec20-steer recall N` on a saved preset | The camera moves. Note ACK, completion, or both | | Time the move in ms |
+| 6 | `uv run ec20-steer recall N` on a preset that was never saved | Unknown. Note error, ACK, or silence, and whether the camera moves | | |
+| 7 | `uv run ec20-steer save N` on the named preset, then move the camera and `recall N` | The camera returns to the saved position | | |
+| 8 | `uv run ec20-steer position` | Unknown. A completion that carries a position is printed as `pan P tilt T` | | Standard Sony form, not documented for the EC20. T8 step 3 reads the position over REST |
+| 9 | `uv run ec20-steer moveto P T` with a position read in step 8 | Unknown. Note whether the camera moves, and run step 8 again | | Standard Sony form, not documented for the EC20 |
+
+### Preset range
+
+The docs give three numbers. Presets max is 255 (kb: ec20/ec20-technical-specifications). The web interface shows saved presets out of a maximum, for example "Total 3 / 50" (kb: ec20/ec20-web-interface-overview). The Q-SYS plugin's control panel labels its presets 0 to 11, and its properties show a Number of Presets setting (kb: ec20/control-panel). These rows find what VISCA accepts. They use `recall` only, so nothing is overwritten.
+
+| Step | Command | Expected | Result | Notes |
+|---|---|---|---|---|
+| 10 | `recall 0`, `recall 1`, `recall 11`, `recall 12` | Note the reply for each | | |
+| 11 | `recall 49`, `recall 50`, `recall 51` | Note the reply for each | | Around the maximum in the web interface's example |
+| 12 | `recall 100`, `recall 254` | Note the reply for each | | 254 is the highest number one VISCA byte can carry |
+| 13 | Save a preset in the web interface, note its number there, then `recall` that number and the number below it | Tells whether VISCA preset numbers start at 0 or 1 | | |
+
+### Auto tracking
+
+Tracking is turned on and off in the web interface, and the remote's F3 and F4 keys start and stop it. In Presenter mode, with a saved preset as the tracking start position, the camera returns to that preset when it loses the target for longer than the Target Retention Time. That time defaults to six seconds and can be set up to 10 (kb: ec20/ec20-auto-tracking-in-the-web-interface). The pages don't say what a VISCA recall does while tracking is on.
+
+| Step | Command | Expected | Result | Notes |
+|---|---|---|---|---|
+| 14 | Tracking on in Presenter mode, someone in frame, then `recall N` | Does the camera go to the preset and stay, go and come back, or ignore the recall? | | Same question as T1 step 6 |
+| 15 | Tracking on with a saved preset as the tracking start position, nobody in frame, then `recall N` on another preset | Does the camera stay on the recalled preset or return to the tracking start preset? | | Wait longer than the Target Retention Time set on the camera |
+| 16 | Tracking off in the web interface, then `recall N` | The camera goes to the preset and stays | | The documented way to turn tracking off |
+
+### Recalls in quick succession
+
+| Step | Command | Expected | Result | Notes |
+|---|---|---|---|---|
+| 17 | `recall A`, then `recall B` before the camera has stopped | Unknown. Note where the camera ends, and each reply | | |
+| 18 | `uv run ec20-steer run` with `min_interval_ms: 0` and the `question` scenario | Note whether any recall is dropped or answered with an error | | Use a copy of `config.example.yaml` |
+
+### TCP port 5678
+
+The Port tab lists a TCP port with the default value 5678 and a UDP port with the default value 1259, and doesn't say what either is for (kb: ec20/ec20-network-settings). A third-party repository reports raw VISCA on TCP 5678. That is a report, not a documented fact, until this row says otherwise.
+
+| Step | Command | Expected | Result | Notes |
+|---|---|---|---|---|
+| 19 | `uv run ec20-steer probe-tcp` | Unknown. The command sends the version inquiry with no header and prints the reply, a timeout, or a refused connection | | |
+
+## T7: Zone tracking, alone and with voice steering
+
+Zone tracking is the EC20's own, video-based way to pick a shot. The tracked area is divided into up to four zones, A to D, each with a saved camera position, and when the tracking target enters a zone the camera calls that zone's position. One zone is the Tracking Start Area: the camera goes there when tracking is turned on and returns there when the target is lost. Tracking has to be off while the zones are set up (kb: ec20/ec20-auto-tracking-in-the-web-interface).
+
+This test answers two questions. Can Zone tracking alone keep the camera on the person at the front of a room while other people move in the seats? And can it run at the same time as voice steering, with Zone tracking following the presenter and a voice recall taking the shot for a question from the seats? The pages don't say what a VISCA recall does while Zone tracking is on.
+
+Set up two zones at the front, a lectern and a board, and none over the seats. Save one more preset, outside the zones, that frames the seats. Write the date and the firmware version beside the results.
+
+### Zone tracking alone
+
+| Step | What to do | Expected | Result | Notes |
+|---|---|---|---|---|
+| 1 | Tracking on in Zone mode. One person walks from the lectern zone to the board zone and back | The camera calls each zone's position as the person enters it | | Documented behavior |
+| 2 | The person at the front stands still while a second person walks around in the seats | Unknown. Does the camera stay on the zone at the front? | | The case a lecture room cares about |
+| 3 | The person at the front leaves the frame | The camera moves to the Tracking Start Area | | Note how long it waits |
+| 4 | Two people stand in two different zones | Unknown. Note which zone the camera shows and whether it switches | | |
+
+### Zone tracking with a voice recall
+
+| Step | What to do | Expected | Result | Notes |
+|---|---|---|---|---|
+| 5 | Zone tracking on, someone in the lectern zone, then `uv run ec20-steer recall N` on the seats preset | Unknown. Does the camera go to the seats preset and stay, go and come back, or ignore the recall? | | Note each reply |
+| 6 | The same as step 5, with nobody in any zone | Unknown. Does the camera stay on the seats preset or return to the Tracking Start Area? | | |
+| 7 | After step 5, the person in the lectern zone moves to the board zone | Unknown. Does Zone tracking take the shot back? | | This is the handover the combined setup needs |
+| 8 | Tracking off in the web interface, `recall N`, then tracking on again | Unknown. Does the recall hold while tracking is off, and what does the camera do when tracking comes back on? | | The remote's F3 key starts tracking and F4 exits it (kb: ec20/ec20-auto-tracking-in-the-web-interface) |
+
+### Pulling a lost camera back
+
+This is a failure reported from lecture rooms, not something the Epiphan pages describe: Presenter tracking is on, and the camera ends up following someone in the seats while the presenter is still talking at the front. These rows first try to reproduce it, then test whether a recall corrects it. In Presenter mode the tracking start position can be the current location or any saved preset (kb: ec20/ec20-auto-tracking-in-the-web-interface). Set it to a saved preset at the front, and save a preset for each place the presenter talks from.
+
+| Step | What to do | Expected | Result | Notes |
+|---|---|---|---|---|
+| 9 | Presenter tracking on. Try to get the camera to follow a second person into the seats while the first person keeps talking at the lectern | Unknown. Note whether the camera can be made to follow the wrong person, and how | | If it can't be reproduced, say so and stop here |
+| 10 | Now `uv run ec20-steer recall N` on the lectern preset | Unknown. Does the camera go to the lectern preset? | | Note each reply |
+| 11 | Keep watching after step 10 | Unknown. Does tracking pick up the person at the lectern, go back to the person in the seats, or stop? | | This decides whether a recall is enough to correct tracking |
+| 12 | Repeat steps 9 to 11 with tracking turned off just before the recall and on again just after it | Note whether tracking starts on the person in the recalled shot | | Done by hand in the web interface or with the remote |
+| 13 | `uv run ec20-steer position` while the camera is on the wrong person, and again on the lectern preset | Unknown. If both replies carry a position, the bridge could tell that the camera has drifted | | Depends on T6 step 8, or on T8 step 3, which reads the position over REST |
+
+
+### Which setup fits
+
+Fill this in from the rows above and from T6 steps 14 to 16.
+
+| Setup | Who moves the camera | Works if | Verdict |
+|---|---|---|---|
+| Voice only | `ec20-steer run`, from the array's positions | A recall holds with tracking off (T6 step 16) | |
+| Zone only | The EC20's Zone tracking | The camera stays on the front zones while people move in the seats (step 2) | |
+| Both | Zone tracking at the front, voice recalls for the seats | A recall holds while Zone tracking is on, and Zone tracking takes the shot back (steps 5 and 7) | |
+| Tracking, corrected by voice | Presenter tracking, with a voice recall when it is on the wrong person | A recall moves the camera and tracking then follows the person in the recalled shot (steps 10 and 11) | |
+
+Tracking is documented in the web interface and on the remote, and the Crestron module's help pages list tracking on, off and toggle inputs and a tracking mode input (1 for Presenter, 2 for Zone) (kb: ec20/8-tracking). The Q-SYS plugin also sets tracking on or off and the mode (kb: ec20/control-panel). The Crestron pages don't list what the module sends to the camera, though two Crestron pages mention REST requests (kb: ec20/12-debug, ec20/3-connection). Epiphan's EC20 REST API spec (T8) lists `POST /ai/param` with `enable` and `mode`, and `ec20-steer tracking on|off` calls it. If a recall only holds with tracking off, the combined setup can switch tracking from software with that call once T8 steps 1, 2, 11 and 12 show it works on this camera.
+
+## T8: The REST API
+
+Epiphan's EC20 REST API spec (the Swagger page for the EC20, v1) lists calls for tracking, position and presets. It isn't a kb.epiphan.com page, so every row here is a question and nothing in it is a documented fact until a run answers it. The spec says every call signs in with HTTP Digest using the camera's administrator login and sends each value in the JSON body as a string. Put the login in `.env` as `EC20_STEER_USER` and `EC20_STEER_PASSWORD`, never in this file. Write the date and the firmware version beside the results. Findings go in `docs/ec20-visca-findings.md`, and measured times stay in the Notes cells here.
+
+`rest-save` overwrites a preset with no undo. Run a `rest-save` row only on a preset number the maintainer named for this test. `tracking on` and `tracking off` change how the camera behaves until someone changes it back, so note the starting state in step 1 and put it back at the end.
+
+### Reads
+
+| Step | Command | Expected | Result | Notes |
+|---|---|---|---|---|
+| 1 | `uv run ec20-steer tracking status` | The camera's tracking fields print. Copy every value exactly | | The spec's examples disagree on the mode name (`tracking` or Presenter), the start position (`current` or `currentLocation`) and the start area (`a` or `A`), so this row says which the camera uses |
+| 2 | Turn tracking off and on in the web interface, running step 1 after each | The `enable` value follows the web interface | | |
+| 3 | `uv run ec20-steer rest-position` at preset A, then at preset B, then at A again | Unknown. The readings differ between A and B and repeat at A. Note the numbers and whether the zoom value moves with the preset | | The spec doesn't give units. Compare with T6 step 8 |
+| 4 | Move the camera in the web interface, then `rest-position` | The reading follows the camera | | |
+
+### Presets
+
+| Step | Command | Expected | Result | Notes |
+|---|---|---|---|---|
+| 5 | `uv run ec20-steer rest-save N` on the named preset, move the camera, then `rest-recall N` | The camera returns to the saved position | | Note the reply and the time |
+| 6 | `uv run ec20-steer save N` (VISCA), move the camera, then `rest-recall N` | Unknown. Does a preset saved over VISCA come back over REST, and does the number mean the same preset? | | Tells whether the two paths share one preset store |
+| 7 | `uv run ec20-steer rest-save N`, move the camera, then `recall N` (VISCA) | The reverse of step 6 | | |
+| 8 | `uv run ec20-steer rest-recall N` on a preset that was never saved | Unknown. Note the reply and whether the camera moves | | Compare T6 step 6 |
+| 9 | `rest-recall 0`, then `rest-recall 1`, on saved presets | Note which numbers the camera accepts | | Compare T6 steps 10 to 13. The spec says 0 to 254 |
+| 10 | The same recall by `recall N` and by `rest-recall N`, three times each, to the same preset from the same start | Note the settled time for each path | | A bench note for one camera, not a claim in the docs |
+
+### Tracking and recalls
+
+| Step | Command | Expected | Result | Notes |
+|---|---|---|---|---|
+| 11 | `uv run ec20-steer tracking on --mode zone`, then check the web interface | The camera shows Zone tracking on | | Which `--mode` value is Presenter and which is Zone is part of the answer. Try `tracking` for the other |
+| 12 | `uv run ec20-steer tracking off` | The web interface shows tracking off | | |
+| 13 | Tracking on by REST, someone in frame, then `rest-recall N` | Does the camera go to the preset and stay, go and come back, or ignore the recall? | | Same question as T6 step 14 and T7 step 5. Note whether `rest-recall` and `recall` behave the same |
+| 14 | `tracking off`, then `rest-recall N`, then `tracking on` | The recall holds while tracking is off. Note what the camera does when tracking comes back | | Same question as T7 step 8, switched from software |
+| 15 | Tracking on in Presenter mode, the camera on the wrong person, then `rest-position`, then `rest-recall` on the lectern preset and `rest-position` again | If the two readings differ, the bridge could tell that the camera has drifted | | Same question as T7 step 13 |
+
+## Open questions to log
+
+- Does the EC20 send a VISCA completion (0x5y) or only an ACK (0x4y)?
+- How long from the packet to a settled camera on a preset recall?
+- What happens when auto tracking and a preset recall collide (T1 step 6)?
+- How does the array's own hold or dwell setting compare with the router's debounce in the back and forth rows?
+- Is Dante audio embedded in the EC20's HDMI and SDI outputs, or only in its network streams (T5 steps 4 and 4a)? One informal try said HDMI carries it. Confirm and record firmware.
+- Does the EC20 accept VISCA with no VISCA over IP header on UDP 52381 (T6 steps 2 and 3)?
+- Which preset numbers does VISCA accept, and do they start at 0 or 1 (T6 steps 10 to 13)?
+- What does the EC20 do when a second recall arrives before the first move ends (T6 step 17)?
+- What is TCP port 5678 for, and does it take VISCA (T6 step 19)?
+- Does Zone tracking keep the camera on the front of the room while people move in the seats (T7 step 2)?
+- Does a preset recall hold while Zone tracking is on, and does Zone tracking take the shot back afterward (T7 steps 5 and 7)?
+- When Presenter tracking is on the wrong person, does a preset recall put it back on the right one (T7 steps 10 and 11)?
+- Does `POST /ai/param` switch tracking and its mode on this camera, and which `mode` value is Presenter (T8 steps 1, 11 and 12)?
+- Does `GET /movement/current-position` give a reading that differs between presets and repeats, and in what units (T8 step 3)?
+- Do presets saved over VISCA and over REST share one store, and do they behave the same while tracking is on (T8 steps 6, 7 and 13)?
