@@ -1,6 +1,7 @@
 # Security
 
-ec20-voice-steer sends VISCA over IP commands that move a PTZ camera and can overwrite its presets. Claude Code
+ec20-voice-steer sends VISCA over IP commands that move a PTZ camera and can overwrite its presets. It can also call
+the camera's REST API, signed in with the camera's administrator login, to do the same and to switch tracking. Claude Code
 sessions in this folder can also read Epiphan devices through Epiphan Edge. A bug that moves the wrong camera,
 changes a device without approval, or puts a camera address or a customer name into git matters. Report a problem privately as below, not in a public issue.
 
@@ -17,6 +18,18 @@ Problems in Epiphan products, Epiphan Edge, or the Epiphan MCP server go to the 
   the camera's UDP 52381 can move it. Keep the bench EC20 on a network you control.
 - The camera address comes from `--ip` or `.env` and has no default, so a command never guesses which camera to
   move.
+- The REST commands (`tracking`, `rest-position`, `rest-recall`, `rest-save`, and `doctor` when a login is set) sign
+  in with the camera's administrator login. It lives in `.env` only and is never printed or put in an error
+  message. Anyone who can read `.env` can sign in to the camera's web interface. The default login is admin and
+  admin (kb: ec20/ec20-web-interface-overview), and the System tab sets the passwords (kb:
+  ec20/ec20-system-configuration). Change the default before the camera is on a network other people use.
+- REST goes over plain HTTP unless you turn HTTPS on. Digest sign-in keeps the password itself off the wire, but a
+  weak password can be guessed from a captured sign-in, and anyone on the path can read and change each request and
+  reply. Keep the camera and the machine that runs `ec20-steer` on a network you control.
+- `EC20_STEER_REST_HTTPS=true` sends REST over HTTPS, which the EC20 supports on port 443 (kb: ec20/12-debug). No
+  kb page says what certificate the camera presents, so whether this works is a bench test (T8 step 4a). The
+  certificate is checked unless `EC20_STEER_REST_VERIFY_TLS=false`. With the check off the traffic is encrypted,
+  but nothing proves the other end is the camera.
 - The Epiphan Edge sign-in isn't read-only. Edge OAuth has no read-only scope, so the token Claude Code holds can
   do whatever the signed-in account can in that team. "Every write asks" is enforced in this folder, not by the
   token. Use a least-access Edge account, and start with `EPIPHAN_READ_ONLY=1 claude` to block writes outright.
@@ -32,6 +45,8 @@ Problems in Epiphan products, Epiphan Edge, or the Epiphan MCP server go to the 
 | A file write from Claude Code that holds a key, token or private key is denied. Unreadable input is denied | `.claude/hooks/check-secrets.sh` | `tests/hook-test.sh` |
 | Secrets in commits | gitleaks in pre-commit and in CI | CI secrets scan |
 | No default camera address. A settings error names variables, never values | `src/ec20_voice_steer/settings.py` | `tests/test_settings.py`, `tests/test_cli.py` |
+| The REST login is never printed. A REST error carries the method and path, never the address, the login or the password | `src/ec20_voice_steer/rest.py`, `cli.py` | `tests/test_rest.py` |
+| With HTTPS on, the camera's certificate is checked unless `EC20_STEER_REST_VERIFY_TLS` is false. `doctor` prints which of the three is in use | `src/ec20_voice_steer/settings.py`, `rest.py`, `cli.py` | `tests/test_settings.py`, `tests/test_rest.py` |
 | A preset outside 0 to 254 is refused before anything is sent | `src/ec20_voice_steer/visca.py`, `cli.py` | `tests/test_visca.py`, `tests/test_cli.py` |
 | DEV, STAGING and the CRM connector are denied in this folder | `.claude/settings.json` | review |
 | Local context, bench logs and saved Edge results never enter git | `.gitignore` | review, gitleaks |
@@ -41,7 +56,9 @@ identical with the kit and fix problems there first.
 
 ## Known limits
 
-- VISCA commands from `ec20-steer` don't pass through the Edge write guard. The guard covers Epiphan MCP tools only.
+- REST over HTTPS has not run against a camera. No kb page describes the camera's certificate or says whether
+  HTTP can be turned off, so both are open questions in [the test plan](docs/test-plan.md).
+- VISCA and REST commands from `ec20-steer` don't pass through the Edge write guard. The guard covers Epiphan MCP tools only.
   A shell command that runs `ec20-steer` asks for approval through Claude Code's normal Bash permissions.
 - Redaction hides secrets from the model only. Claude Code keeps the original tool result in local session
   history (`~/.claude/projects`). It recognizes the secret shapes Epiphan uses today and may miss other shapes.

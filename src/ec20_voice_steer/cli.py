@@ -318,7 +318,9 @@ async def _rest(ip: str, args: argparse.Namespace, timeout_s: float) -> int:
     if not settings.user or not password:
         print("no REST login: set EC20_STEER_USER and EC20_STEER_PASSWORD in .env", file=sys.stderr)
         return 2
-    api = Ec20Rest.open(ip, settings.user, password, timeout_s)
+    api = Ec20Rest.open(
+        ip, settings.user, password, timeout_s, https=settings.rest_https, verify_tls=settings.rest_verify_tls
+    )
     try:
         if args.command == "rest-position":
             print(await api.get_position())
@@ -342,6 +344,12 @@ async def _rest(ip: str, args: argparse.Namespace, timeout_s: float) -> int:
         await api.close()
 
 
+def _rest_scheme(settings: Settings) -> str:
+    if not settings.rest_https:
+        return "REST over http (sign-in not encrypted)"
+    return "REST over https" if settings.rest_verify_tls else "REST over https (certificate not checked)"
+
+
 async def _doctor(ip: str, args: argparse.Namespace, settings: Settings, timeout_s: float) -> int:
     """A preflight for a site: every line says what was checked and what came back. It sends no command that changes
     anything a person would see: the camera gets the VISCA over IP sequence reset that every connection starts with, the
@@ -357,7 +365,8 @@ async def _doctor(ip: str, args: argparse.Namespace, settings: Settings, timeout
     line(
         True,
         "settings",
-        f"camera address set, REST login {'set' if settings.user and settings.password else 'not set'}",
+        f"camera address set, REST login {'set' if settings.user and settings.password else 'not set'}, "
+        + _rest_scheme(settings),
     )
     try:
         cam = await ViscaIP.open(ip, args.port or settings.port, timeout_s, Framing.HEADER)
@@ -370,7 +379,9 @@ async def _doctor(ip: str, args: argparse.Namespace, settings: Settings, timeout
         line(False, "camera answers VISCA over IP", f"can't send from this machine ({_why(exc)})")
     password = settings.password.get_secret_value() if settings.password else ""
     if settings.user and password:
-        api = Ec20Rest.open(ip, settings.user, password, timeout_s)
+        api = Ec20Rest.open(
+            ip, settings.user, password, timeout_s, https=settings.rest_https, verify_tls=settings.rest_verify_tls
+        )
         try:
             param = await api.get_ai_param()
             line(True, "camera REST sign-in", f"tracking enable={param.get('enable')} mode={param.get('mode')}")
