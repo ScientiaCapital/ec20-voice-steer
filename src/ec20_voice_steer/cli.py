@@ -344,7 +344,8 @@ async def _rest(ip: str, args: argparse.Namespace, timeout_s: float) -> int:
 
 async def _doctor(ip: str, args: argparse.Namespace, settings: Settings, timeout_s: float) -> int:
     """A preflight for a site: every line says what was checked and what came back. It sends no command that changes
-    anything: the camera gets the VISCA version inquiry and, with a login set, a REST read of the tracking settings.
+    anything a person would see: the camera gets the VISCA over IP sequence reset that every connection starts with, the
+    VISCA version inquiry and, with a login set, a REST read of the tracking settings.
     The array gets a TCP connection that is closed at once with nothing sent."""
     failed = 0
 

@@ -389,3 +389,13 @@ def test_a_socket_error_exits_1_with_no_traceback_and_no_address(
     captured = capsys.readouterr()
     assert "version: the network or a file failed" in captured.err
     assert FAKE_IP not in captured.err + captured.out
+
+
+async def test_an_ipv6_camera_address_is_bracketed_in_the_url() -> None:
+    camera = FakeCamera({("GET", "/api/v1/ai/param"): (200, {"enable": "off"})})
+    rest = Ec20Rest.open("fd00::5", USER, PASSWORD, 1.0, transport=httpx.MockTransport(camera))
+    try:
+        assert await rest.get_ai_param() == {"enable": "off"}
+    finally:
+        await rest.close()
+    assert camera.requests[-1].url.host == "fd00::5"
