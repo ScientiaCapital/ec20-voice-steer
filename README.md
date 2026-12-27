@@ -80,7 +80,7 @@ uv run ec20-steer route            # keys 1 to 9 are zones, 0 is wide, q quits
 
 `save` overwrites a preset on the camera. `route --mic` uses a crude laptop mic level trigger instead of keys, and needs `uv sync --extra mic`. Zones and the debounce are in `src/ec20_voice_steer/zones.default.json`, and `route --config` takes your own file.
 
-The EC20 also has an HTTP REST API. Epiphan publishes its [EC20 REST API spec](https://epiphan-video.github.io/pearl_api_swagger_ui/?product=EC20), and the client here is written from it. Nothing in it has run on a camera yet, so every call is a bench test ([T8](docs/test-plan.md)). Put the camera's administrator login in `.env` as `EC20_STEER_USER` and `EC20_STEER_PASSWORD`, then:
+The EC20 also has an HTTP REST API ([EC20 technical specifications](https://kb.epiphan.com/ec20/ec20-technical-specifications)). Epiphan publishes its [EC20 REST API spec](https://epiphan-video.github.io/pearl_api_swagger_ui/?product=EC20), and the client here is written from it. Nothing in it has run on a camera yet, so every call is a bench test ([T8](docs/test-plan.md)). Put the camera's administrator login in `.env` as `EC20_STEER_USER` and `EC20_STEER_PASSWORD`, then:
 
 ```bash
 uv run ec20-steer tracking status            # read the tracking settings. Read this before writing
