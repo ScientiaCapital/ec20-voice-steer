@@ -26,7 +26,7 @@ EC20 directly? That path is still here (`route`, `listen`, T4 and `docs/atnd1061
 ## Verified facts (kb.epiphan.com, checked 2026-11-05 and again 2026-12-27)
 - The EC20 takes Sony VISCA on port 52381, and that port can't be changed (ec20/ec20-network-settings). The page
   names no transport. `ec20-steer` uses UDP, which is a bench test.
-- No kb page lists the REST endpoints. Two Crestron module help pages mention REST: HTTP REST requests on port 80 by
+- No kb page lists the REST endpoints. Crestron module help pages mention REST: HTTP REST requests on port 80 by
   default (ec20/cannot-connect-to-the-device) and the camera's digest authentication (ec20/12-debug).
 - Network control: REST API, VISCA over IP, NDI, ONVIF, and the browser interface (ec20/ec20-technical-specifications).
 - Presets max is 255 (ec20/ec20-technical-specifications). The web interface shows saved presets out of a maximum,
@@ -76,7 +76,7 @@ follows and a lost-target timeout, which nothing here uses yet.
 
 Start here, in order:
 1. Gate 0. The Epiphan reviewers read `docs/review-brief.md` and tick `docs/gate-0-checklist.md`. Nothing goes to
-   an outside site before both have signed off.
+   an outside site before both have signed off. Bench work on Epiphan's own devices doesn't wait for it.
 2. Bench setup. Put the EC20, the Pearl Mini and a laptop on one network you control. Note the EC20 firmware
    version. Copy `.env.example` to `.env` and set `EC20_STEER_IP`. Never commit the address. Name the bench camera
    and the sandbox Edge team out loud in the session. Run `uv run ec20-steer doctor` first.
@@ -84,7 +84,8 @@ Start here, in order:
    `docs/ec20-visca-findings.md`, with the date and the firmware version and no addresses or room names.
 4. T6 steps 14 to 16, then T7, all 13 steps. Steps 10 and 11 decide whether a recall is enough to correct
    tracking, and step 13 decides whether the bridge can tell that the camera has drifted.
-5. T8. Steps 1 to 5 are part of gate 1. Steps 13 to 15 answer the same tracking questions over REST.
+5. T8. Steps 1 to 5 are part of gate 1. Steps 11 and 12 show whether tracking can be switched from software, and
+   steps 13 to 15 answer the same tracking questions over REST.
 6. T3 with the Pearl Mini as the source check.
 7. With those results, pick an option in `docs/drift-check.md`, or file the note if the failure can't be
    reproduced.
