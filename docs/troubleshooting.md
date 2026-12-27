@@ -19,7 +19,7 @@ line says what was checked and what came back.
 | The camera changes shot too often | Raise `engine.dwell_ms`, `engine.min_interval_ms` or `engine.cooldown_ms`. Give the front regions a `priority` |
 | `!` lines from `listen` | A packet with no VISCA over IP header, an unrecognized message, or a sequence jump. Copy the line into your notes. Whether the camera accepts it is checked on the camera |
 | The array's report rate is still changed after a crash | The program couldn't write the old rate back. Set it by hand to the value you wrote down: `< SET TALKER_POSITION_RATE rate >`, 0 is off |
-| `the camera's HTTPS certificate isn't trusted by this machine` | `EC20_STEER_REST_HTTPS` is on and the camera's certificate didn't pass the check. On a bench network you control, set `EC20_STEER_REST_VERIFY_TLS=false`, and read the trust model in [SECURITY.md](../SECURITY.md) first |
+| `the camera's HTTPS certificate isn't trusted by this machine` | `EC20_STEER_REST_HTTPS` is on and the camera's certificate didn't pass the check. On a bench network you control, set `EC20_STEER_REST_VERIFY_TLS=false`. With the check off, someone on the path can answer as the camera, so read the trust model in [SECURITY.md](../SECURITY.md) first |
 
 When you report a problem, include the firmware versions of the camera and the array, the command, and the output.
 Leave out addresses, room names and people's names. See [SECURITY.md](../SECURITY.md).

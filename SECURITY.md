@@ -19,17 +19,18 @@ Problems in Epiphan products, Epiphan Edge, or the Epiphan MCP server go to the 
 - The camera address comes from `--ip` or `.env` and has no default, so a command never guesses which camera to
   move.
 - The REST commands (`tracking`, `rest-position`, `rest-recall`, `rest-save`, and `doctor` when a login is set) sign
-  in with the camera's administrator login. It lives in `.env` only and is never printed or put in an error
-  message. Anyone who can read `.env` can sign in to the camera's web interface. The default login is admin and
-  admin (kb: ec20/ec20-web-interface-overview), and the System tab sets the passwords (kb:
+  in with the camera's administrator login. Keep it in `.env`, never in the repo. The program never prints it or
+  puts it in an error message. Anyone who can read `.env` has that login. The web interface's default login is
+  admin and admin (kb: ec20/ec20-web-interface-overview), and the System tab sets the passwords (kb:
   ec20/ec20-system-configuration). Change the default before the camera is on a network other people use.
 - REST goes over plain HTTP unless you turn HTTPS on. Digest sign-in keeps the password itself off the wire, but a
   weak password can be guessed from a captured sign-in, and anyone on the path can read and change each request and
   reply. Keep the camera and the machine that runs `ec20-steer` on a network you control.
 - `EC20_STEER_REST_HTTPS=true` sends REST over HTTPS, which the EC20 supports on port 443 (kb: ec20/12-debug). No
-  kb page says what certificate the camera presents, so whether this works is a bench test (T8 step 4a). The
-  certificate is checked unless `EC20_STEER_REST_VERIFY_TLS=false`. With the check off the traffic is encrypted,
-  but nothing proves the other end is the camera.
+  kb page says the REST API answers over HTTPS or what certificate the camera presents, so whether this works is
+  a bench test (T8 step 4a). The certificate is checked unless `EC20_STEER_REST_VERIFY_TLS=false`. With the check
+  off, encryption only stops someone who listens. Someone on the path who answers as the camera can still read
+  and change each request and reply, as with plain HTTP.
 - The Epiphan Edge sign-in isn't read-only. Edge OAuth has no read-only scope, so the token Claude Code holds can
   do whatever the signed-in account can in that team. "Every write asks" is enforced in this folder, not by the
   token. Use a least-access Edge account, and start with `EPIPHAN_READ_ONLY=1 claude` to block writes outright.
@@ -56,8 +57,8 @@ identical with the kit and fix problems there first.
 
 ## Known limits
 
-- REST over HTTPS has not run against a camera. No kb page describes the camera's certificate or says whether
-  HTTP can be turned off, so both are open questions in [the test plan](docs/test-plan.md).
+- REST over HTTPS has not run against a camera. No kb page says the REST API answers over HTTPS, describes the
+  camera's certificate, or says whether HTTP can be turned off, so these are open questions in [the test plan](docs/test-plan.md).
 - VISCA and REST commands from `ec20-steer` don't pass through the Edge write guard. The guard covers Epiphan MCP tools only.
   A shell command that runs `ec20-steer` asks for approval through Claude Code's normal Bash permissions.
 - Redaction hides secrets from the model only. Claude Code keeps the original tool result in local session

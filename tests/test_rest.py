@@ -469,3 +469,17 @@ def test_doctor_says_how_rest_is_carried(monkeypatch: pytest.MonkeyPatch, capsys
     use_visca(monkeypatch, [None, VERSION_REPLY])
     assert cli.main(["--ip", FAKE_IP, "doctor"]) == 0
     assert "REST over https (certificate not checked)" in capsys.readouterr().out
+
+
+def test_doctor_signs_in_the_way_its_settings_line_says(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    set_login(monkeypatch)
+    monkeypatch.setenv("EC20_STEER_REST_HTTPS", "true")
+    use_visca(monkeypatch, [None, VERSION_REPLY])
+    camera = FakeCamera({("GET", "/api/v1/ai/param"): (200, {"enable": "off", "mode": "zone"})})
+    use_camera(monkeypatch, camera)
+    assert cli.main(["--ip", FAKE_IP, "doctor"]) == 0
+    assert "REST over https\n" in capsys.readouterr().out
+    assert camera.opened_with == {"https": True, "verify_tls": True}
+    assert camera.requests[0].url.scheme == "https"
