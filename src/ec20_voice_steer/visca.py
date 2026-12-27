@@ -1,6 +1,7 @@
 """A small async VISCA over IP client for the Epiphan EC20.
 
-The EC20 listens for Sony VISCA on UDP 52381, and the port can't be changed (kb: ec20/ec20-network-settings).
+The EC20 listens for Sony VISCA on port 52381, and the port can't be changed (kb: ec20/ec20-network-settings).
+The page names no transport. This client uses UDP, and whether the camera answers it is bench test T1.
 Each datagram is an 8-byte header followed by a VISCA message:
 
     bytes 0-1  payload type: 0x0100 command, 0x0110 inquiry, 0x0200 control
