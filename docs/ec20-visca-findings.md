@@ -6,6 +6,8 @@ evidence: the command that was run and the reply, copied from the run. The quest
 
 The first run was on December 27, 2026, against one bench EC20. Each finding is what that camera did on that day. The laptop and the camera were on the same subnet with no VPN, the camera's web interface loaded from the laptop, and tracking was off throughout.
 
+The December 27 commands below are as they were run, when `ec20-steer` sent the VISCA over IP header to UDP 52381 by default. It now sends no header to UDP 1259. To repeat a command shown without `--raw`, add `--header`. To repeat `--raw version`, add `--port 52381`. The December 28 rows ran with the new defaults and no flags, on the same camera, with tracking off.
+
 ## Rules for this page
 
 - A finding is something a run showed. A guess, or a report from somewhere else, goes under "Reported elsewhere"
@@ -39,6 +41,8 @@ The first run was on December 27, 2026, against one bench EC20. Each finding is 
 | December 27, 2026 | 3.6.44 (the camera's Device Info page) | 8, 9 | `ec20-steer --raw --port 1259 position` and `moveto -886 124` | A read `pan 0 tilt 0` and B read `pan -886 tilt 124`, and the readings repeated. `moveto` to the position the camera already held got ACK and completion | Proven for the inquiry. Unclear for `moveto`: a move to a different position would settle it |
 | December 27, 2026 | 3.6.44 (the camera's Device Info page) | 6, 10 to 12 | `ec20-steer --raw --port 1259 recall N` with N = 0, 11, 12, 30, 49, 50, 51, 100, 254, none saved | ACK only, no completion and no error, and the position reading didn't change. The person at the bench watched and saw no movement. Zoom and focus weren't measured | Unclear whether this is the designed reply: ask Epiphan engineering |
 | December 27, 2026 | 3.6.44 (the camera's Device Info page) | None (T1 step 4) | `ec20-steer --raw --port 1259 recall 1` after moving the camera away | With the default 1 second wait: ACK, no completion, and the camera still returned to A. With `--timeout 5`: ACK, then completion | Proven that the default wait ended before the completion of a recall that had to travel |
+| December 28, 2026 | Not read again (3.6.44 on December 27) | 1 | `ec20-steer version` and `doctor` | `COMPLETION 90500052ff`, and `doctor` said the camera answers headerless VISCA on UDP 1259 | Proven for the new defaults |
+| December 28, 2026 | Not read again (3.6.44 on December 27) | 5, 8 | `ec20-steer recall 2`, then `recall 1`, with `position` before, between and after | Each recall got `ACK 9042ff`, then `COMPLETION 9052ff`. The position read `pan 0 tilt 0`, then `pan -886 tilt 124`, then `pan 0 tilt 0`, the A and B readings from December 27 | Proven that both recalls that had to travel completed within the new default wait |
 
 Status is one of: proven, not supported, or unclear (say what would settle it).
 

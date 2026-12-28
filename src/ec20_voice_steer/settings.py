@@ -2,10 +2,8 @@
 
 import ipaddress
 
-from pydantic import Field, SecretStr, ValidationError
+from pydantic import Field, SecretStr, ValidationError, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
-
-from ec20_voice_steer.visca import PORT
 
 ENV_PREFIX = "EC20_STEER_"
 
@@ -16,8 +14,12 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix=ENV_PREFIX, env_file=".env", extra="ignore", frozen=True)
 
     ip: str | None = None
-    port: int = Field(default=PORT, ge=1, le=65535)
+    port: int | None = Field(default=None, ge=1, le=65535)
+    """The camera's headerless VISCA port. Unset means UDP 1259. `--header` doesn't use it."""
     timeout_s: float = Field(default=1.0, gt=0, le=10)
+    """How long to wait for the first reply to a message."""
+    completion_s: float = Field(default=5.0, gt=0, le=60)
+    """How long a single command waits for the completion after its ACK. `run` and `route` don't wait for it."""
     user: str | None = None
     """The camera's administrator login for the REST API. No default."""
     password: SecretStr | None = None
@@ -26,6 +28,12 @@ class Settings(BaseSettings):
     """The array's control address. No default, for the same reason as the camera address."""
     source_port: int | None = Field(default=None, ge=1, le=65535)
     """Leave unset to use the array's documented port."""
+
+    @field_validator("port", "source_port", mode="before")
+    @classmethod
+    def _empty_port_is_unset(cls, value: object) -> object:
+        """Ports only. An empty address must stay empty, so it can blank the one in `.env` and nothing is sent."""
+        return None if value == "" else value
 
 
 class SettingsError(Exception):

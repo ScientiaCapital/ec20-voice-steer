@@ -1,7 +1,7 @@
 [project]
 name = "ec20-voice-steer"
 version = "0.0.1"
-description = "Test whether a ceiling microphone array can steer an Epiphan EC20 with VISCA over IP preset recalls"
+description = "Test whether a ceiling microphone array can steer an Epiphan EC20 with VISCA preset recalls"
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
