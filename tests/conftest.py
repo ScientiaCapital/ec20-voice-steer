@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from ec20_voice_steer.visca import ViscaIP
+from ec20_voice_steer.visca import Framing, ViscaIP
 
 FAKE_IP = "192.0.2.10"  # TEST-NET-1, never a real camera
 
@@ -69,7 +69,9 @@ def memory_pipe() -> tuple[Stream, Stream]:
     return (a, PipeWriter(b)), (b, PipeWriter(a))
 
 
-def fake_camera(replies: list[bytes | None] | None = None, timeout_s: float = 0.01) -> tuple[ViscaIP, FakeTransport]:
+def fake_camera(
+    replies: list[bytes | None] | None = None, timeout_s: float = 0.01, framing: Framing = Framing.HEADER
+) -> tuple[ViscaIP, FakeTransport]:
     inbox: asyncio.Queue[bytes] = asyncio.Queue()
     transport = FakeTransport(inbox, replies)
-    return ViscaIP(transport, inbox, timeout_s), transport
+    return ViscaIP(transport, inbox, timeout_s, framing), transport
