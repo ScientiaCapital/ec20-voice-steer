@@ -42,7 +42,7 @@ Run `uv run ec20-steer route`. Each recall is appended to `docs/run.log`, which 
 
 ## T4: A real ATND1061DAN (when one is available)
 
-Check the array against the laptop first, so nothing moves until its packets look right. The EC20 docs list Sony VISCA on port 52381, a port that can't be changed (kb: ec20/ec20-network-settings). The bench EC20 gave no reply there over UDP on December 27, 2026 (T1 step 1), so run `ec20-steer --header version` against the camera before moving the array to it.
+Check the array against the laptop first, so nothing moves until its packets look right. The EC20 docs list Sony VISCA on port 52381, a port that can't be changed (kb: ec20/ec20-network-settings). The page names no transport, and `ec20-steer` and `listen` use UDP. The bench EC20 gave no reply there over UDP on December 27, 2026 (T1 step 1), so run `ec20-steer --header version` against the camera before moving the array to it.
 
 | Step | Expected | Result |
 |---|---|---|
@@ -106,6 +106,7 @@ The defaults have changed since that run (see T1). To repeat step 1 as it ran, u
 | 6 | `uv run ec20-steer recall N` on a preset that was never saved | Unknown. Note error, ACK, or silence, and whether the camera moves | `recall 30`: ACK only (`9041ff`), no completion and no error. Position reading unchanged at pan -886 tilt 124 | `--raw --port 1259`. ACK after 8 ms, then waited 5 s |
 | 7 | `uv run ec20-steer save N` on the named preset, then move the camera and `recall N` | The camera returns to the saved position | `save 2` was sent twice, at two positions, and `recall 2` afterwards went to the second position (seen at the bench) | `--raw --port 1259`. `save 1` wasn't overwritten at a new position |
 | 8 | `uv run ec20-steer position` | Unknown. A completion that carries a position is printed as `pan P tilt T` | At B: `COMPLETION 90500f0c080a0000070cff`, printed `pan -886 tilt 124` | Standard Sony form, not documented for the EC20. T8 step 3 reads the position over REST. `--raw --port 1259`, reply after 50 ms. At A: `COMPLETION 90500000000000000000ff`, `pan 0 tilt 0`. Back at B the reading was the same as before, and it was identical five more times in the session |
+| 8a | If step 8 printed a position: `uv run ec20-steer position` at preset A, then at preset B, then at A again | Unknown. The readings differ between A and B and repeat at A. Note the numbers | A: `pan 0 tilt 0`. B: `pan -886 tilt 124`. A again: `pan 0 tilt 0` | December 28, 2026, new defaults, tracking off, one round. Same numbers as December 27. The VISCA version of T8 step 3. It says whether the reading is good enough to tell two shots apart |
 | 9 | `uv run ec20-steer moveto P T` with a position read in step 8 | Unknown. Note whether the camera moves, and run step 8 again | `moveto -886 124` with the camera already there: `ACK 9041ff`, `COMPLETION 9051ff`. Position reading unchanged | Standard Sony form, not documented for the EC20. `--raw --port 1259`, ACK after 26 ms. A move to a different position wasn't tried |
 
 ### Preset range
@@ -180,7 +181,7 @@ This is a failure reported from lecture rooms, not something the Epiphan pages d
 | 10 | Now `uv run ec20-steer recall N` on the lectern preset | Unknown. Does the camera go to the lectern preset? | | Note each reply |
 | 11 | Keep watching after step 10 | Unknown. Does tracking pick up the person at the lectern, go back to the person in the seats, or stop? | | This decides whether a recall is enough to correct tracking |
 | 12 | Repeat steps 9 to 11 with tracking turned off just before the recall and on again just after it | Note whether tracking starts on the person in the recalled shot | | Done by hand in the web interface or with the remote |
-| 13 | `uv run ec20-steer position` while the camera is on the wrong person, and again on the lectern preset | Unknown. If both replies carry a position, the bridge could tell that the camera has drifted | | Depends on T6 step 8, or on T8 step 3, which reads the position over REST |
+| 13 | `uv run ec20-steer position` while the camera is on the wrong person, and again on the lectern preset | Unknown. If both replies carry a position, the bridge could tell that the camera has drifted | | Depends on T6 steps 8 and 8a, or on T8 step 3, which reads the position over REST |
 
 
 ### Which setup fits
@@ -194,11 +195,11 @@ Fill this in from the rows above and from T6 steps 14 to 16.
 | Both | Zone tracking at the front, voice recalls for the seats | A recall holds while Zone tracking is on, and Zone tracking takes the shot back (steps 5 and 7) | |
 | Tracking, corrected by voice | Presenter tracking, with a voice recall when it is on the wrong person | A recall moves the camera and tracking then follows the person in the recalled shot (steps 10 and 11) | |
 
-Tracking is documented in the web interface and on the remote, and the Crestron module's help pages list tracking on, off and toggle inputs and a tracking mode input (1 for Presenter, 2 for Zone) (kb: ec20/8-tracking). The Q-SYS plugin also sets tracking on or off and the mode (kb: ec20/control-panel). The Crestron pages don't list what the module sends to the camera, though two Crestron pages mention REST requests (kb: ec20/12-debug, ec20/3-connection). Epiphan's EC20 REST API spec (T8) lists `POST /ai/param` with `enable` and `mode`, and `ec20-steer tracking on|off` calls it. If a recall only holds with tracking off, the combined setup can switch tracking from software with that call once T8 steps 1, 2, 11 and 12 show it works on this camera.
+Tracking is documented in the web interface and on the remote, and the Crestron module's help pages list tracking on, off and toggle inputs and a tracking mode input (1 for Presenter, 2 for Zone) (kb: ec20/8-tracking). The Q-SYS plugin also sets tracking on or off and the mode (kb: ec20/control-panel). The Crestron pages don't list what the module sends to the camera, though some mention REST requests (kb: ec20/12-debug, ec20/3-connection, ec20/cannot-connect-to-the-device). Epiphan's EC20 REST API spec (T8) lists `POST /ai/param` with `enable` and `mode`, and `ec20-steer tracking on|off` calls it. If a recall only holds with tracking off, the combined setup can switch tracking from software with that call once T8 steps 1, 2, 11 and 12 show it works on this camera.
 
 ## T8: The REST API
 
-Epiphan's EC20 REST API spec (the Swagger page for the EC20, v1) lists calls for tracking, position and presets. It isn't a kb.epiphan.com page, so every row here is a question and nothing in it is a documented fact until a run answers it. The spec says every call signs in with HTTP Digest using the camera's administrator login and sends each value in the JSON body as a string. Put the login in `.env` as `EC20_STEER_USER` and `EC20_STEER_PASSWORD`, never in this file. Write the date and the firmware version beside the results. Findings go in `docs/ec20-visca-findings.md`, and measured times stay in the Notes cells here.
+Epiphan's published [EC20 REST API spec](https://epiphan-video.github.io/pearl_api_swagger_ui/?product=EC20), v1, lists calls for tracking, position and presets. Nothing in it has run on a camera here, so every row is a question until a run answers it. The kb.epiphan.com pages don't list the REST calls. Crestron module help pages mention them: the module uses HTTP REST requests, on port 80 by default (kb: ec20/cannot-connect-to-the-device), and the camera uses digest authentication (kb: ec20/12-debug). The spec says every call signs in with HTTP Digest using the camera's administrator login and sends each value in the JSON body as a string. Put the login in `.env` as `EC20_STEER_USER` and `EC20_STEER_PASSWORD`, never in this file. Write the date and the firmware version beside the results. Findings go in `docs/ec20-visca-findings.md`, and measured times stay in the Notes cells here.
 
 `rest-save` overwrites a preset with no undo. Run a `rest-save` row only on a preset number the maintainer named for this test. `tracking on` and `tracking off` change how the camera behaves until someone changes it back, so note the starting state in step 1 and put it back at the end.
 
@@ -206,7 +207,7 @@ Epiphan's EC20 REST API spec (the Swagger page for the EC20, v1) lists calls for
 
 | Step | Command | Expected | Result | Notes |
 |---|---|---|---|---|
-| 1 | `uv run ec20-steer tracking status` | The camera's tracking fields print. Copy every value exactly | | The spec's examples disagree on the mode name (`tracking` or Presenter), the start position (`current` or `currentLocation`) and the start area (`a` or `A`), so this row says which the camera uses |
+| 1 | `uv run ec20-steer tracking status` | The camera's tracking fields print. Copy every value exactly | | The spec's `mode` values are `tracking` and `zone`, and the web interface says Presenter and Zone (kb: ec20/ec20-auto-tracking-in-the-web-interface). The spec's examples disagree on the start position (`current` or `currentLocation`) and the start area (`a` or `A`). This row says which the camera uses |
 | 2 | Turn tracking off and on in the web interface, running step 1 after each | The `enable` value follows the web interface | | |
 | 3 | `uv run ec20-steer rest-position` at preset A, then at preset B, then at A again | Unknown. The readings differ between A and B and repeat at A. Note the numbers and whether the zoom value moves with the preset | | The spec doesn't give units. Compare with T6 step 8 |
 | 4 | Move the camera in the web interface, then `rest-position` | The reading follows the camera | | |

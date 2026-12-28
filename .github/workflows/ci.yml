@@ -30,7 +30,7 @@ jobs:
       - name: mypy (strict)
         run: uv run --frozen mypy
       - name: shellcheck
-        run: shellcheck .claude/hooks/*.sh tests/hook-test.sh
+        run: shellcheck .claude/hooks/*.sh tests/hook-test.sh scripts/*.sh
       - name: JSON is valid
         run: |
           for f in .mcp.json .claude/settings.json tests/redaction-cases.json; do
@@ -66,6 +66,17 @@ jobs:
         with:
           persist-credentials: false
       - run: bash tests/hook-test.sh
+
+  review-checklist:
+    # The "Check it yourself" commands in docs/review-brief.md, so a reviewer never meets a step that has rotted.
+    name: Review checklist
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - run: bash scripts/review-checklist.sh
 
   secrets:
     name: Secrets scan

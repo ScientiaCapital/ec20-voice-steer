@@ -97,9 +97,12 @@ uv run ec20-steer --help
 | `docs/atnd1061-recipe.md` | How to point an Audio-Technica ATND1061 at an EC20, and the checklist for testing it |
 | `docs/site-run-sheet.md` | The order of work for a first visit to a room with a Shure array and an EC20 |
 | `docs/calibration.md` | How to make a region by standing in a spot and talking |
+| `docs/review-brief.md`, `docs/gate-0-checklist.md` | What the Epiphan reviewers are asked to check, the gates, and the list they tick at gate 0 |
 | `docs/protocol-notes/` | Per array: what is documented, with its source, and what is unverified |
 | `config.example.yaml` | An example bridge config that runs with nothing on the bench |
-| `docs/test-plan.md` | The bench tests T1 to T7 and the open questions |
+| `config.mock-shure.yaml` | The example config set up for `ec20-steer mock --source shure` on the same machine |
+| `scripts/review-checklist.sh` | Runs the review brief's checklist in one go. CI runs it on every PR |
+| `docs/test-plan.md` | The bench tests T1 to T8 and the open questions |
 | `.claude/agents/` | The bench team: runner, fact-checker, Edge observer, results scribe, rules reviewer (see `CLAUDE.md`) |
 | `.claude/hooks/` | Edge write guard and redaction (from the Edge Claude Kit), secrets hook |
 | `.claude/settings.json` | Permissions: reads allowed, writes ask, bypass mode off |
