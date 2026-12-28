@@ -1,0 +1,37 @@
+name: macos
+
+# The same tests as ci.yml, on macOS. They run nightly and on request, not on every push: GitHub's macOS runners are
+# often busy, and a job that waits too long for one is cancelled, which marked main as failing when no test had failed.
+on:
+  schedule:
+    - cron: "17 9 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Tests (macos-latest)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv sync --frozen --group dev
+      - name: pytest with a coverage report
+        run: uv run --frozen python -m pytest -q --cov --cov-report=term-missing:skip-covered
+
+  hooks:
+    name: Hook and permission tests (macos-latest)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash tests/hook-test.sh

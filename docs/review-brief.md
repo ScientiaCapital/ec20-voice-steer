@@ -75,7 +75,7 @@ To run all of it in one go, use `bash scripts/review-checklist.sh`. CI runs the 
 4. Positioning. The words "proof of concept" and "not an officially supported Epiphan product" wherever the project
    is described, and whether the Apache 2.0 license and the repository's home fit how Epiphan wants it shared.
 5. Whether it works: run the commands above, and read the diffs of anything you care about. Main takes changes only
-   through pull requests, and CI runs lint, unit tests on macOS and Linux, the hook tests, this checklist, and a
+   through pull requests, and CI runs lint, unit tests on Linux (and on macOS nightly), the hook tests, this checklist, and a
    secrets scan.
 
 ## Decisions we need from you

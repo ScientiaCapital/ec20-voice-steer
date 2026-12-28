@@ -29,7 +29,8 @@ Each reviewer fills in their own copy. Don't write a site, a customer or a perso
 
 ## CI green
 
-- [ ] CI is green on main: lint, tests on Linux and macOS, the hook and permission tests, and the secrets scan
+- [ ] CI is green on main: lint, tests on Linux, the hook and permission tests, and the secrets scan
+- [ ] The last macOS run is green (the `macos` workflow, nightly or started by hand)
 - [ ] The open pull requests you care about are green, and you have read their diffs
 
 ## Checklist run
