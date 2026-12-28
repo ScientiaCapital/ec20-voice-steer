@@ -49,7 +49,7 @@ EC20 directly? That path is still here (`route`, `listen`, T4 and `docs/atnd1061
 - Is headerless VISCA on UDP 1259 and TCP 5678 the intended third-party interface? (T6 steps 2, 3, and 19)
 - Is an ACK with no completion the designed reply for a preset that isn't saved? (T6 steps 6 and 10 to 12)
 - Why are preset previews missing or wrong in the web interface? Presets 1, 2 and 4 have none, and 3 shows a picture from
-  before the camera came to the bench. Presets saved later in the web interface do show one. (T1 step 3, findings)
+  before the camera came to the bench. Presets 5 to 8, saved later in the web interface, do show one. (T1 step 3, findings)
 - Is the camera meant to refuse a recall while Presenter tracking is on (`906041ff`), and how should a third party switch
   tracking around a recall? (T6 step 14)
 - Is the debounce-drop behavior acceptable for two talkers trading short lines? (T2 back and forth rows)

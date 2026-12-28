@@ -93,8 +93,8 @@ To run all of it in one go, use `bash scripts/review-checklist.sh`. CI runs the 
 - Why the preset previews in the web interface are missing or wrong. The docs say each saved preset shows a snapshot
   from when it was created (kb: ec20/ec20-web-interface-overview). On the bench EC20, presets 1, 2 and 4 show
   "No preview", and preset 3 shows a picture of a different place from before the camera came to the bench. Presets 1
-  and 2 were saved over VISCA, and 3 and 4 in the web interface. More presets
-  saved in the web interface later that day did show a picture.
+  and 2 were saved over VISCA, and 3 and 4 in the web interface. Presets 5
+  to 8, saved in the web interface later that day, each show a picture.
 - Where the reviewers hear about testing: an email list or a chat channel, agreed up front.
 
 ## Gates and who is told
