@@ -27,9 +27,10 @@ the EC20's VISCA and REST interfaces. [README](../README.md) and [ARCHITECTURE](
 | What the EC20 does with each VISCA message | Partly known: T6 steps 1 to 12 and 19 ran on one bench EC20 | [test plan T6](test-plan.md), [findings](ec20-visca-findings.md) |
 | Whether a recall holds while the camera's tracking is on | Unknown. It decides whether the design works | [test plan T7](test-plan.md) |
 
-One bench EC20 has been tested, with tracking off. The position bridge, the zone router and the REST client haven't run
-against a real EC20, and nothing has run against a real array. The changed defaults (no header, UDP 1259) come from that
-bench run and haven't been run again on the camera since the change. The product claims in the docs cite
+One bench EC20 has been tested. How a recall behaves with tracking on hasn't been tested. The position bridge, the zone
+router and the REST client haven't run against a real EC20, and nothing has run against a real array. The changed defaults (no header, UDP 1259) come from the
+December 27 bench run. On December 28, 2026, `version`, `doctor` and two preset recalls worked with those defaults on
+the same camera. The product claims in the docs cite
 kb.epiphan.com page ids, or are marked as bench tests.
 
 ## Check it yourself

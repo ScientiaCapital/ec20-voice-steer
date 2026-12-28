@@ -52,7 +52,7 @@ State: the position bridge and its follow-ups are all on main . Everything is te
 network, against mock arrays. On December 27, 2026, T1 steps 1 to 5 and T6 steps 1 to 12 and 19 ran on one bench
 EC20, firmware 3.6.44 as shown on its Device Info page. Not run yet: tracking, T2, T3, T7, T8, and any real array.
 `ec20-steer` now defaults to what that camera answered: no header, UDP 1259, and up to 5 seconds for a completion.
-`--header` is the old form. The new defaults haven't been run on the camera yet. Results are in `docs/test-plan.md` and `docs/ec20-visca-findings.md`. The bench needs a Pearl Mini and
+`--header` is the old form. On December 28, 2026, `version`, `doctor`, `recall 2` and `recall 1` worked with the new defaults on the same camera. Results are in `docs/test-plan.md` and `docs/ec20-visca-findings.md`. The bench needs a Pearl Mini and
 an EC20 on one network you control, and the bench team in `.claude/agents/` runs each test (see `CLAUDE.md`).
 
 What a lecture room asked for is a correction, not a replacement: when the camera's own tracking ends up on the
