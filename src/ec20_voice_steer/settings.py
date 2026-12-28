@@ -5,19 +5,23 @@ import ipaddress
 from pydantic import Field, SecretStr, ValidationError
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from ec20_voice_steer.visca import PORT
-
 ENV_PREFIX = "EC20_STEER_"
 
 
 class Settings(BaseSettings):
     """Where the bench EC20 is. The address has no default on purpose: never guess which camera to move."""
 
-    model_config = SettingsConfigDict(env_prefix=ENV_PREFIX, env_file=".env", extra="ignore", frozen=True)
+    model_config = SettingsConfigDict(
+        env_prefix=ENV_PREFIX, env_file=".env", env_ignore_empty=True, extra="ignore", frozen=True
+    )
 
     ip: str | None = None
-    port: int = Field(default=PORT, ge=1, le=65535)
+    port: int | None = Field(default=None, ge=1, le=65535)
+    """The camera's headerless VISCA port. Unset means UDP 1259. `--header` doesn't use it."""
     timeout_s: float = Field(default=1.0, gt=0, le=10)
+    """How long to wait for the first reply to a message."""
+    completion_s: float = Field(default=5.0, gt=0, le=60)
+    """How long a single command waits for the completion after its ACK. `run` and `route` don't wait for it."""
     user: str | None = None
     """The camera's administrator login for the REST API. No default."""
     password: SecretStr | None = None
