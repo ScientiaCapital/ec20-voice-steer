@@ -8,7 +8,7 @@ First bench run: December 27, 2026, one bench EC20, firmware 3.6.44 as shown on 
 
 Those runs used the old defaults: the VISCA over IP header, UDP 52381, and a 1 second wait for each reply. The defaults are now no header, UDP 1259, and up to 5 seconds for a completion after an ACK. To repeat step 1 as it ran, use `ec20-steer --header version`.
 
-Second run: December 28, 2026, the same bench EC20, with the new defaults and no flags. `version`, `doctor`, `recall 2` and `recall 1` ran, with `position` before, between and after the recalls. Firmware wasn't read again. The tracking state wasn't noted, and what the camera did comes from its position readings.
+Second run: December 28, 2026, the same bench EC20, with the new defaults and no flags. `version`, `doctor`, `recall 2` and `recall 1` ran, with `position` before, between and after the recalls. Firmware wasn't read again. Tracking was off. What the camera did comes from its position readings.
 
 | Step | Command | Expected | Result | Notes |
 |---|---|---|---|---|
