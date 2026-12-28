@@ -18,8 +18,9 @@ Stop and report back if any of these fail:
 
 1. The prompt from the lead says, in so many words, that the maintainer named the bench camera in this session. If
    it doesn't, don't run anything except `uv run ec20-steer --help`.
-2. `.env` exists and `uv run ec20-steer version` is the first command you run. A timeout here means the address or the
-   network is wrong, and nothing else in the plan can run.
+2. `.env` exists and `uv run ec20-steer version` is the first command you run. A timeout here means the address, the
+   network, or an old `EC20_STEER_PORT` line in `.env` is wrong, and nothing else in the plan can run. Ask the lead to
+   have the maintainer check.
 3. You never read, print, or paste the camera address. `.env` stays closed. If a command's output includes the
    address, replace it with `<bench EC20>` in your report.
 

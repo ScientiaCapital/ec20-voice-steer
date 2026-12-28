@@ -8,6 +8,7 @@ from conftest import FAKE_IP
 
 from ec20_voice_steer import cli
 from ec20_voice_steer.rest import Ec20Rest, Position, RestError
+from ec20_voice_steer.visca import Framing
 
 CHALLENGE = 'Digest realm="ec20", nonce="abc123", qop="auth", algorithm=MD5'
 USER, PASSWORD = "bench-user", "bench-secret"
@@ -266,20 +267,26 @@ def test_rest_save_dry_run_sends_nothing(monkeypatch: pytest.MonkeyPatch, capsys
 
 # `doctor`: a read-only preflight.
 
-VERSION_REPLY = bytes.fromhex("0111000300000001") + bytes.fromhex("9050000220010101ff")
+VERSION_BODY = bytes.fromhex("9050000220010101ff")
+HEADER = bytes.fromhex("0111000900000001")
 
 
-def use_visca(monkeypatch: pytest.MonkeyPatch, replies: list[bytes | None]) -> object:
+def use_visca(monkeypatch: pytest.MonkeyPatch, answers: bool = True) -> list[tuple[Framing, int]]:
+    """A camera that answers the version inquiry in whatever framing it is opened with, or stays silent."""
     from conftest import fake_camera
 
-    cam, wire = fake_camera(replies)
+    opened: list[tuple[Framing, int]] = []
 
-    async def fake_open(ip: str, port: int, timeout_s: float, framing: object = None) -> object:
+    async def fake_open(ip: str, port: int, timeout_s: float, framing: Framing) -> object:
+        opened.append((framing, port))
+        headered = framing is Framing.HEADER
+        replies = [None, HEADER + VERSION_BODY] if headered else [VERSION_BODY]
+        cam, _ = fake_camera(replies if answers else None, framing=framing)
         await cam.reset_sequence()
         return cam
 
     monkeypatch.setattr(cli.ViscaIP, "open", staticmethod(fake_open))
-    return wire
+    return opened
 
 
 async def listening_array() -> tuple[asyncio.Server, int, list[bytes]]:
@@ -300,7 +307,7 @@ async def test_doctor_checks_camera_rest_and_array_and_sends_nothing_to_the_arra
     set_login(monkeypatch)
     monkeypatch.setenv("EC20_STEER_SOURCE_HOST", "127.0.0.1")
     monkeypatch.setenv("EC20_STEER_SOURCE_PORT", str(port))
-    use_visca(monkeypatch, [None, VERSION_REPLY])
+    use_visca(monkeypatch)
     camera = FakeCamera({("GET", "/api/v1/ai/param"): (200, {"enable": "off", "mode": "zone"})})
     use_camera(monkeypatch, camera)
     code = await asyncio.to_thread(cli.main, ["--ip", FAKE_IP, "doctor"])
@@ -319,17 +326,39 @@ async def test_doctor_checks_camera_rest_and_array_and_sends_nothing_to_the_arra
 def test_doctor_fails_when_the_camera_is_silent(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    use_visca(monkeypatch, [None, None])
+    use_visca(monkeypatch, answers=False)
     assert cli.main(["--ip", FAKE_IP, "doctor"]) == 1
     out = capsys.readouterr().out
-    assert "FAIL  camera answers VISCA over IP" in out
+    assert "FAIL  camera answers headerless VISCA on UDP 1259: no reply (timeout)\n" in out
     assert "1 check(s) failed" in out
+
+
+def test_doctor_checks_the_framing_it_was_given(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    opened = use_visca(monkeypatch)
+    assert cli.main(["--ip", FAKE_IP, "doctor"]) == 0
+    assert "ok    camera answers headerless VISCA on UDP 1259" in capsys.readouterr().out
+    assert cli.main(["--ip", FAKE_IP, "--header", "doctor"]) == 0
+    assert "ok    camera answers VISCA over IP on UDP 52381" in capsys.readouterr().out
+    assert opened == [(Framing.RAW, 1259), (Framing.HEADER, 52381)]
+
+
+def test_doctor_points_at_an_old_port_setting(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    use_visca(monkeypatch, answers=False)
+    monkeypatch.setenv("EC20_STEER_PORT", "52381")
+    assert cli.main(["--ip", FAKE_IP, "doctor"]) == 1
+    out = capsys.readouterr().out
+    assert "EC20_STEER_PORT in .env" in out
+    assert FAKE_IP not in out
 
 
 def test_doctor_skips_what_is_not_configured(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    use_visca(monkeypatch, [None, VERSION_REPLY])
+    use_visca(monkeypatch)
     assert cli.main(["--ip", FAKE_IP, "doctor"]) == 0
     out = capsys.readouterr().out
     assert "skip  camera REST sign-in" in out
@@ -340,7 +369,7 @@ def test_doctor_reports_a_refused_rest_login_without_the_password(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     set_login(monkeypatch)
-    use_visca(monkeypatch, [None, VERSION_REPLY])
+    use_visca(monkeypatch)
     use_camera(monkeypatch, FakeCamera({("GET", "/api/v1/ai/param"): (500, None)}))
     assert cli.main(["--ip", FAKE_IP, "doctor"]) == 1
     out = capsys.readouterr().out
@@ -372,12 +401,12 @@ def test_doctor_reports_a_camera_socket_that_cannot_open_without_the_address(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     async def no_route(*args: object, **kwargs: object) -> object:
-        raise OSError(65, f"No route to host ('{FAKE_IP}', 52381)")
+        raise OSError(65, f"No route to host ('{FAKE_IP}', 1259)")
 
     monkeypatch.setattr(cli.ViscaIP, "open", staticmethod(no_route))
     assert cli.main(["--ip", FAKE_IP, "doctor"]) == 1
     out = capsys.readouterr().out
-    assert "FAIL  camera answers VISCA over IP: can't send from this machine" in out
+    assert "FAIL  camera answers headerless VISCA on UDP 1259: can't send from this machine" in out
     assert FAKE_IP not in out
 
 
@@ -385,7 +414,7 @@ def test_a_socket_error_exits_1_with_no_traceback_and_no_address(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     async def no_route(*args: object, **kwargs: object) -> object:
-        raise OSError(65, f"No route to host ('{FAKE_IP}', 52381)")
+        raise OSError(65, f"No route to host ('{FAKE_IP}', 1259)")
 
     monkeypatch.setattr(cli.ViscaIP, "open", staticmethod(no_route))
     assert cli.main(["--ip", FAKE_IP, "version"]) == 1

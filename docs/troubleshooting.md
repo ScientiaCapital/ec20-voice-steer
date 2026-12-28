@@ -8,7 +8,9 @@ line says what was checked and what came back.
 |---|---|
 | `no camera address` | Set `EC20_STEER_IP` in `.env`, or pass `--ip`. The address has no default on purpose |
 | `the camera address is a public address` | The bench camera should be on a private network. Pass `--allow-public` only if it really is not |
-| `camera answers VISCA over IP: no reply (timeout)` | The camera's address, that the laptop is on the camera's network, and that nothing blocks UDP 52381. The EC20's VISCA port can't be changed (kb: ec20/ec20-network-settings). Try `ec20-steer --raw version` to see whether the camera answers without the VISCA over IP header (T6 step 2) |
+| `camera answers headerless VISCA on UDP 1259: no reply (timeout)` | The camera's address, that the laptop is on the camera's network, that nothing blocks UDP 1259, and that the UDP port on the camera's Port tab is 1259, its default (kb: ec20/ec20-network-settings). Then try `ec20-steer --header version`, which uses the documented Sony VISCA port, 52381 |
+| `is EC20_STEER_PORT in .env left from an older version?` | Delete the `EC20_STEER_PORT=52381` line from `.env`. Older copies of `.env.example` set it, and it overrides the default |
+| `no completion within 5 s` after an ACK | Check that the preset is saved on the camera. On the bench, a recall of a preset that wasn't saved got an ACK, no completion, and no movement (T6 step 6). For a long move, raise `EC20_STEER_COMPLETION_S` |
 | `sign-in refused` | `EC20_STEER_USER` and `EC20_STEER_PASSWORD` in `.env` are the camera's administrator login. The REST API signs in with HTTP Digest (Epiphan's EC20 REST API spec) |
 | `no REST login` | Both variables are needed. An empty value counts as not set |
 | `array on TCP 2202` fails | The array's Control IP address, which network the laptop is on, and whether a firewall or a separate VLAN blocks TCP 2202 (Shure MXA). Don't move the laptop to another network on your own: ask the site's AV team for a port |
@@ -17,7 +19,7 @@ line says what was checked and what came back.
 | Positions move the wrong way when someone steps | Fix `rotation_deg`, `flip_x` or `flip_y` in `source.frame`, then `watch` again. A capture can be replayed after the fix |
 | The camera never changes shot | Run with `--dry-run` first to see the decisions. Then check that the preset exists on the camera, that dwell and hysteresis aren't too long, and whether the camera's own tracking is on. What a recall does while tracking is on is still a bench question (T6 steps 14 to 16, T7) |
 | The camera changes shot too often | Raise `engine.dwell_ms`, `engine.min_interval_ms` or `engine.cooldown_ms`. Give the front regions a `priority` |
-| `!` lines from `listen` | A packet with no VISCA over IP header, an unrecognized message, or a sequence jump. Copy the line into your notes. Whether the camera accepts it is checked on the camera |
+| `!` lines from `listen` | A packet with no VISCA over IP header, an unrecognized message, or a sequence jump. Copy the line into your notes. `listen` plays port 52381, so it flags every packet with no header, including what `ec20-steer` sends by default. Whether the camera accepts it is checked on the camera |
 | The array's report rate is still changed after a crash | The program couldn't write the old rate back. Set it by hand to the value you wrote down: `< SET TALKER_POSITION_RATE rate >`, 0 is off |
 | `the camera's HTTPS certificate isn't trusted by this machine` | `EC20_STEER_REST_HTTPS` is on and the camera's certificate didn't pass the check. On a bench network you control, set `EC20_STEER_REST_VERIFY_TLS=false`. With the check off, someone on the path can answer as the camera, so read the trust model in [SECURITY.md](../SECURITY.md) first |
 

@@ -3,7 +3,8 @@ rest-position | rest-recall N | rest-save N | doctor | route | run | watch | cal
 
 `version`, `save`, `recall`, `home`, `position`, `moveto`, `probe-tcp`, `tracking`, `rest-position`, `rest-recall`,
 `rest-save`, `route` and `run` send to one camera address (the four `tracking` and `rest-*` commands over its HTTP
-REST API, the rest over VISCA).
+REST API, the rest over VISCA). VISCA goes out with no header to UDP 1259, or with `--header` in the VISCA over IP
+header to UDP 52381.
 Use a bench EC20 only. `listen` plays the camera: it binds a local UDP port, decodes what a sender such
 as a ceiling array sends, and never contacts a camera. `mock` plays an array on a local TCP port and contacts
 nothing. `doctor` only reads: it checks the camera and the array can be reached, and changes nothing on either.
@@ -60,18 +61,18 @@ def _preset(value: str) -> int:
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="ec20-steer", description=__doc__.splitlines()[0])
     ap.add_argument("--ip", help="EC20 address (default: EC20_STEER_IP from .env)")
-    ap.add_argument("--port", type=int, help="VISCA over IP port (the EC20 uses 52381)")
-    ap.add_argument("--timeout", type=float, help="seconds to wait for a reply")
+    ap.add_argument("--port", type=int, help="VISCA port (default: 1259, or 52381 with --header)")
+    ap.add_argument("--timeout", type=float, help="seconds to wait for a reply (default 1)")
     ap.add_argument(
         "--allow-public",
         action="store_true",
         help="allow a public (non-private) camera address; multicast and broadcast are always refused",
     )
-    ap.add_argument(
-        "--raw",
-        action="store_true",
-        help="send each VISCA message with no VISCA over IP header (a bench question, see docs/test-plan.md T6)",
+    framing = ap.add_mutually_exclusive_group()
+    framing.add_argument(
+        "--raw", action="store_true", help="send VISCA with no VISCA over IP header, to UDP 1259 (the default)"
     )
+    framing.add_argument("--header", action="store_true", help="send VISCA with the VISCA over IP header, to UDP 52381")
     ap.add_argument("--dry-run", action="store_true", help="contact no camera: print what would be sent instead")
     ap.add_argument("-V", "--package-version", action="version", version=f"ec20-voice-steer {__version__}")
     sub = ap.add_subparsers(dest="command", required=True)
@@ -162,7 +163,15 @@ async def _listen(args: argparse.Namespace) -> int:
     return 0
 
 
-async def _one_shot(cam: ViscaIP, args: argparse.Namespace) -> int:
+def _visca_target(args: argparse.Namespace, settings: Settings) -> tuple[Framing, int]:
+    """How to frame VISCA and which port to send it to. EC20_STEER_PORT is the headerless port, so `--header`
+    skips it."""
+    if args.header:
+        return Framing.HEADER, args.port or Framing.HEADER.default_port
+    return Framing.RAW, args.port or settings.port or Framing.RAW.default_port
+
+
+async def _one_shot(cam: ViscaIP, args: argparse.Namespace, completion_s: float) -> int:
     command, preset = args.command, getattr(args, "preset", None)
     started = time.monotonic()
     if command == "recall" and preset is not None:
@@ -181,9 +190,9 @@ async def _one_shot(cam: ViscaIP, args: argparse.Namespace) -> int:
     position = parse_pan_tilt(reply.body) if command == "position" else None
     if position is not None:
         print(f"pan {position[0]} tilt {position[1]}")
-    extra = await cam.completion()
-    if extra.kind is not ReplyKind.TIMEOUT:
-        print(extra)
+    if reply.kind is ReplyKind.ACK:
+        extra = await cam.completion(completion_s)
+        print(extra if extra.kind is not ReplyKind.TIMEOUT else f"no completion within {completion_s:g} s")
     return 1 if reply.kind is ReplyKind.TIMEOUT else 0
 
 
@@ -352,8 +361,8 @@ def _rest_scheme(settings: Settings) -> str:
 
 async def _doctor(ip: str, args: argparse.Namespace, settings: Settings, timeout_s: float) -> int:
     """A preflight for a site: every line says what was checked and what came back. It sends no command that changes
-    anything a person would see: the camera gets the VISCA over IP sequence reset that every connection starts with, the
-    VISCA version inquiry and, with a login set, a REST read of the tracking settings.
+    anything a person would see: the camera gets the VISCA version inquiry (after a sequence reset with
+    --header) and, with a login set, a REST read of the tracking settings.
     The array gets a TCP connection that is closed at once with nothing sent."""
     failed = 0
 
@@ -368,15 +377,22 @@ async def _doctor(ip: str, args: argparse.Namespace, settings: Settings, timeout
         f"camera address set, REST login {'set' if settings.user and settings.password else 'not set'}, "
         + _rest_scheme(settings),
     )
+    framing, port = _visca_target(args, settings)
+    how = "VISCA over IP" if framing is Framing.HEADER else "headerless VISCA"
+    check = f"camera answers {how} on UDP {port}"
     try:
-        cam = await ViscaIP.open(ip, args.port or settings.port, timeout_s, Framing.HEADER)
+        cam = await ViscaIP.open(ip, port, timeout_s, framing)
         try:
             reply = await cam.inquiry_version()
         finally:
             cam.close()
-        line(reply.kind is not ReplyKind.TIMEOUT, "camera answers VISCA over IP", str(reply))
+        answered = reply.kind is not ReplyKind.TIMEOUT
+        hint = ""
+        if not answered and args.port is None and framing is Framing.RAW and port == Framing.HEADER.default_port:
+            hint = f". Port {port} is the VISCA over IP port: is EC20_STEER_PORT in .env left from an older version?"
+        line(answered, check, f"{reply}{hint}")
     except OSError as exc:
-        line(False, "camera answers VISCA over IP", f"can't send from this machine ({_why(exc)})")
+        line(False, check, f"can't send from this machine ({_why(exc)})")
     password = settings.password.get_secret_value() if settings.password else ""
     if settings.user and password:
         api = Ec20Rest.open(
@@ -393,16 +409,16 @@ async def _doctor(ip: str, args: argparse.Namespace, settings: Settings, timeout
         line(None, "camera REST sign-in", "no EC20_STEER_USER and EC20_STEER_PASSWORD")
     if settings.source_host:
         # doctor reads no bridge config, so with no port set it tries the Shure MXA command port.
-        port = settings.source_port or SHURE_PORT
+        source_port = settings.source_port or SHURE_PORT
         try:
             check_target(settings.source_host, args.allow_public, SOURCE, "this connects to")
-            _, writer = await asyncio.wait_for(asyncio.open_connection(settings.source_host, port), timeout_s)
+            _, writer = await asyncio.wait_for(asyncio.open_connection(settings.source_host, source_port), timeout_s)
             writer.close()
-            line(True, f"array accepts a TCP connection on {port}", "closed again, nothing sent")
+            line(True, f"array accepts a TCP connection on {source_port}", "closed again, nothing sent")
         except TargetError as exc:
-            line(False, f"array on TCP {port}", str(exc))
+            line(False, f"array on TCP {source_port}", str(exc))
         except OSError as exc:
-            line(False, f"array on TCP {port}", _why(exc))
+            line(False, f"array on TCP {source_port}", _why(exc))
     else:
         line(None, "array", "EC20_STEER_SOURCE_HOST not set")
     print("all checks passed" if not failed else f"{failed} check(s) failed")
@@ -450,8 +466,8 @@ async def _main(args: argparse.Namespace) -> int:
         return await _doctor(ip, args, settings, timeout_s)
     if args.command in ("tracking", "rest-position", "rest-recall", "rest-save"):
         return await _rest(ip, args, timeout_s)
-    framing = Framing.RAW if args.raw else Framing.HEADER
-    cam = await ViscaIP.open(ip, args.port or settings.port, timeout_s, framing)
+    framing, port = _visca_target(args, settings)
+    cam = await ViscaIP.open(ip, port, timeout_s, framing)
     try:
         if args.command == "run":
             return await _run(args, cam)
@@ -459,7 +475,7 @@ async def _main(args: argparse.Namespace) -> int:
             router = Router(cam, load_zone_config(args.config), log_path=args.log)
             await (_run_mic(router, args.threshold) if args.mic else _run_keys(router))
             return 0
-        return await _one_shot(cam, args)
+        return await _one_shot(cam, args, max(settings.completion_s, timeout_s))
     finally:
         cam.close()
 

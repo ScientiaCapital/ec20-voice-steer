@@ -1,7 +1,7 @@
 # Security
 
-ec20-voice-steer sends VISCA over IP commands that move a PTZ camera and can overwrite its presets. It can also call
-the camera's REST API, signed in with the camera's administrator login, to do the same and to switch tracking. Claude Code
+ec20-voice-steer sends VISCA commands over the network that move a PTZ camera and can overwrite its presets. It can
+also call the camera's REST API, signed in with the camera's administrator login, to do the same and to switch tracking. Claude Code
 sessions in this folder can also read Epiphan devices through Epiphan Edge. A bug that moves the wrong camera,
 changes a device without approval, or puts a camera address or a customer name into git matters. Report a problem privately as below, not in a public issue.
 
@@ -14,8 +14,10 @@ Problems in Epiphan products, Epiphan Edge, or the Epiphan MCP server go to the 
 
 ## Trust model
 
-- Runs as you, on your machine, on a bench network. Treat VISCA over IP as unauthenticated: assume anything that can reach
-  the camera's UDP 52381 can move it. Keep the bench EC20 on a network you control.
+- Runs as you, on your machine, on a bench network. Treat VISCA as unauthenticated: assume anything that can reach the
+  camera's VISCA ports can move it. On the bench EC20, UDP 1259 took preset recalls and saves with no sign-in, and TCP 5678
+  answered a version inquiry. Assume the same of port 52381, the documented Sony VISCA port (kb:
+  ec20/ec20-network-settings), although the bench camera gave no reply there. Keep the bench EC20 on a network you control.
 - The camera address comes from `--ip` or `.env` and has no default, so a command never guesses which camera to
   move.
 - The REST commands (`tracking`, `rest-position`, `rest-recall`, `rest-save`, and `doctor` when a login is set) sign
