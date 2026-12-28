@@ -357,3 +357,38 @@ def test_priority_never_breaks_the_rate_limit(seed: int) -> None:
     gaps = [b.at - a.at for a, b in zip(decisions, decisions[1:], strict=False)]
     assert len(decisions) >= 2
     assert min(gaps) >= 1.0
+
+
+# a camera that tracks: go_home off
+
+
+def test_with_go_home_off_silence_leaves_the_shot_and_the_same_talker_changes_nothing() -> None:
+    engine = make(silence_ms=2000, go_home=False)
+    assert [d.preset for d in talk(engine, AT_LECTERN, 0.0, 1.5)] == [1]
+    assert engine.tick(10.0) is None
+    assert engine.current == 1
+    assert talk(engine, AT_LECTERN, 10.0, 2.0) == []
+
+
+def test_with_go_home_off_a_new_region_after_silence_still_takes_the_shot() -> None:
+    engine = make(silence_ms=2000, go_home=False)
+    talk(engine, AT_LECTERN, 0.0, 1.5)
+    engine.tick(10.0)
+    assert [d.preset for d in talk(engine, AT_SEAT, 10.0, 2.0)] == [3]
+
+
+def test_with_go_home_off_two_talkers_at_once_leave_the_shot() -> None:
+    engine = make(silence_ms=60000, go_home=False)
+    talk(engine, AT_LECTERN, 0.0, 2.0)
+    assert engine.feed(ev(2.0, AT_LECTERN)) is None
+    assert engine.feed(ev(2.0, AT_SEAT)) is None
+    assert engine.current == 1
+
+
+def test_with_go_home_off_a_priority_region_still_takes_the_shot_back() -> None:
+    engine = front_first(go_home=False)
+    talk(engine, AT_LECTERN, 0.0, 2.0)
+    talk(engine, AT_SEAT, 2.0, 4.0)
+    assert engine.current == 3
+    engine.feed(ev(6.0, AT_SEAT))
+    assert engine.feed(ev(6.0, AT_LECTERN)) == Decision(1, Reason.PRIORITY, "lectern", 6.0)

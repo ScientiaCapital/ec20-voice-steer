@@ -18,8 +18,9 @@ class Settings(BaseSettings):
     """The camera's headerless VISCA port. Unset means UDP 1259. `--header` doesn't use it."""
     timeout_s: float = Field(default=1.0, gt=0, le=10)
     """How long to wait for the first reply to a message."""
-    completion_s: float = Field(default=5.0, gt=0, le=60)
-    """How long a single command waits for the completion after its ACK. `run` and `route` don't wait for it."""
+    completion_s: float = Field(default=10.0, gt=0, le=60)
+    """How long a single command waits for the completion after its ACK. `run` and `route` wait for it only
+    when they switch tracking around a recall."""
     user: str | None = None
     """The camera's administrator login for the REST API. No default."""
     password: SecretStr | None = None

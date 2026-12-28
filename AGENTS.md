@@ -75,6 +75,7 @@ uv run ec20-steer --help
 |---|---|
 | `src/ec20_voice_steer/visca.py` | VISCA packets with and without the VISCA over IP header, reply parsing, and the async camera client |
 | `src/ec20_voice_steer/rest.py` | The EC20 HTTP REST API client: tracking, position and presets, signed in with Digest |
+| `src/ec20_voice_steer/tracking.py` | Turns the camera's tracking off for a recall and on again after it, behind `--switch-tracking` |
 | `src/ec20_voice_steer/router.py` | Zone to preset mapping and the debounce |
 | `src/ec20_voice_steer/listener.py` | The fake EC20 behind `ec20-steer listen`: decodes and answers what an array sends |
 | `src/ec20_voice_steer/cli.py` | The `ec20-steer` command, with the key and mic stand-ins for the array |
@@ -97,7 +98,7 @@ uv run ec20-steer --help
 | `docs/ec20-visca-findings.md` | What the bench found about the EC20 and VISCA, with date, firmware, and evidence |
 | `docs/atnd1061-recipe.md` | How to point an Audio-Technica ATND1061 at an EC20, and the checklist for testing it |
 | `docs/site-run-sheet.md` | The order of work for a first visit to a room with a Shure array and an EC20 |
-| `docs/drift-check.md` | A design note on noticing a camera that has drifted. Nothing in it is built |
+| `docs/drift-check.md` | A design note on noticing a camera that has drifted. Only option C, the tracking switch, is built |
 | `docs/calibration.md` | How to make a region by standing in a spot and talking |
 | `docs/review-brief.md`, `docs/gate-0-checklist.md` | What the Epiphan reviewers are asked to check, the gates, and the list they tick at gate 0 |
 | `docs/protocol-notes/` | Per array: what is documented, with its source, and what is unverified |

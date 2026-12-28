@@ -63,7 +63,7 @@ EC20 directly? That path is still here (`route`, `listen`, T4 and `docs/atnd1061
 ## Where to pick up (December 28, 2026)
 State: on December 27, 2026, T1 steps 1 to 5 and T6 steps 1 to 12 and 19 ran on one bench EC20, firmware 3.6.44 as
 shown on its Device Info page. `ec20-steer` now defaults to what that camera answered: no header, UDP 1259, and up to
-5 seconds for a completion. `--header` is the old form. On December 28, 2026, `version`, `doctor`, `recall 2` and
+10 seconds for a completion. `--header` is the old form. On December 28, 2026, `version`, `doctor`, `recall 2` and
 `recall 1` worked with the new defaults on the same camera, with tracking off. Later that day T1 step 6 and T6 steps 13,
 14 and 16 ran: preset numbers match the web interface, the camera refused every recall while Presenter tracking was on,
 and turning tracking off, recalling, and turning it on again worked by hand with one person. Then T8 steps 1, 3, 12 and 13 ran, and 2, 11 and 14 in part: REST switches tracking and
@@ -76,6 +76,10 @@ run yet: T2, T3, T7 with a second person or in Zone mode, the rest of T8, the br
 The review polish pull requests merged on December 28, 2026. The maintainer waived the second review for them and for
 the bench and new-defaults pull requests, because the Epiphan reviewers read the whole repository at gate 0. The rule
 applies again to every later pull request.
+
+`recall` and `route` take `--switch-tracking`, and `run` takes `camera.switch_tracking: true`: tracking off, recall,
+tracking on, only when tracking was on (`tracking.py`). `engine.go_home: false` leaves a tracking camera alone on silence
+and crosstalk. Both are off by default and tested against fakes. T8 steps 16 and 17 are their bench rows.
 
 The bridge today recalls a preset when the talker changes region. It doesn't yet notice a camera that has drifted
 while the talker stays put. `docs/drift-check.md` has the design and the bench rows that decide it. Don't build it

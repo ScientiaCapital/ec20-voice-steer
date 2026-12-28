@@ -22,6 +22,7 @@ or, for an array that sends VISCA itself:
 | Position bridge | Reads talker positions and decides which preset fits | `sources/`, `events.py`, `regions.py`, `engine.py`, `steer.py`, `config.py` | Tested against mock arrays. Not run on an array |
 | VISCA client | Sends the preset recall, and the bench commands | `visca.py` | Ran on one bench EC20. Recalls are refused while its Presenter tracking is on |
 | REST client | Switches tracking, reads the position, recalls and saves presets | `rest.py` | Switched tracking, read the position and sent a recall on one bench EC20. Saving a preset not run |
+| Tracking switch | Turns the camera's tracking off for a recall and on again after it, when asked to | `tracking.py` | Tested against a fake camera. The same steps ran one at a time on one bench EC20 |
 | `doctor` | A read-only preflight for the camera and the array | `cli.py` | The VISCA check passed on the bench EC20. The REST and array checks are tested against fakes |
 | Zone router | The laptop stand-in for an array that sends VISCA itself | `router.py`, `zones.default.json` | Tested against a fake camera |
 | Fake EC20 | Decodes what an array sends, before it reaches a camera | `listener.py` | Tested |
@@ -40,9 +41,9 @@ or a mock array      one event shape        regions, dwell,        or a dry     
 | 1 | The array reports a talker's position or the beam's angle | The array, or a mock in `src/ec20_voice_steer/mocks/` |
 | 2 | A source turns the report into one event shape, in room meters or in degrees | `src/ec20_voice_steer/sources/`, `events.py` |
 | 3 | The engine matches the event to a region and decides whether the shot should change | `engine.py`, `regions.py`, the config file |
-| 4 | The steerer recalls the preset, or only prints the decision in a dry run | `steer.py`, `visca.py` |
+| 4 | The steerer recalls the preset, or only prints the decision in a dry run | `steer.py`, `visca.py`, `tracking.py` |
 
-The engine knows nothing about arrays or cameras. It waits for a talker to stay in a new region (dwell), keeps them in their region until they are clearly outside it (hysteresis), goes to the wide shot on silence or when talkers trade between regions, and limits how often it recalls. Every threshold is in the config file, and none has been tuned on a bench. The bridge hasn't run against a real array or a real EC20.
+The engine knows nothing about arrays or cameras. It waits for a talker to stay in a new region (dwell), keeps them in their region until they are clearly outside it (hysteresis), goes to the wide shot on silence or when talkers trade between regions, and limits how often it recalls. With `go_home: false` it leaves the camera where it is in those two cases, which suits a camera that is tracking. A recall that switches tracking takes seconds, so decisions that queue up behind it aren't replayed: only the last one is sent. Every threshold is in the config file, and none has been tuned on a bench. The bridge hasn't run against a real array or a real EC20.
 
 The bridge recalls a preset when the talker changes region. It doesn't read the camera, so it can't yet notice a camera that has drifted while the talker stays put. The steerer sends its recall over VISCA, not REST.
 

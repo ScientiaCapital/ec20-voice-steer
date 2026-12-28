@@ -258,7 +258,7 @@ def record_completion_waits(monkeypatch: pytest.MonkeyPatch, reply: bytes) -> li
     return waits
 
 
-@pytest.mark.parametrize(("flags", "wait"), [([], 5.0), (["--timeout", "3"], 5.0), (["--timeout", "8"], 8.0)])
+@pytest.mark.parametrize(("flags", "wait"), [([], 10.0), (["--timeout", "3"], 10.0), (["--timeout", "12"], 12.0)])
 def test_a_recall_waits_longer_for_its_completion_and_says_when_none_came(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], flags: list[str], wait: float
 ) -> None:

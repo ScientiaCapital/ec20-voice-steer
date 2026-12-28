@@ -10,7 +10,7 @@ def test_defaults_have_no_camera_address() -> None:
     settings = load_settings()
     assert settings.ip is None
     assert settings.port is None
-    assert (settings.timeout_s, settings.completion_s) == (1.0, 5.0)
+    assert (settings.timeout_s, settings.completion_s) == (1.0, 10.0)
 
 
 def test_rest_defaults_to_plain_http_with_the_certificate_check_on() -> None:
@@ -38,7 +38,7 @@ def test_a_copy_of_the_example_file_loads_with_the_defaults(tmp_path: Path) -> N
     settings = load_settings()
     assert settings.ip == FAKE_IP
     assert settings.port is None and settings.source_port is None
-    assert (settings.timeout_s, settings.completion_s) == (1.0, 5.0)
+    assert (settings.timeout_s, settings.completion_s) == (1.0, 10.0)
 
 
 def test_an_empty_address_in_the_environment_blanks_the_one_in_dotenv(

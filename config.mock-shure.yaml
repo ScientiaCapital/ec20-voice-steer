@@ -14,6 +14,7 @@ source:
 
 engine:
   home_preset: 0        # the wide shot, used on silence and when more than one talker is active
+  go_home: true         # false: on silence or several talkers, leave the camera where it is
   dwell_ms: 800         # a talker must stay in a new region this long before the shot changes
   hysteresis_m: 0.3     # a talker stays in their region until this far outside it (boxes, polygons)
   hysteresis_deg: 5.0   # the same margin for angular sectors

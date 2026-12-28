@@ -55,7 +55,8 @@ bench EC20, firmware 3.6.44. It answered headerless VISCA on UDP 1259, now the d
 which is an open question for Epiphan engineering. On December 28, 2026, T1 step 6 and T6 steps 13, 14 and 16 ran: the camera
 refuses recalls while Presenter tracking is on (`906041ff`) and takes them once it's off. T8 ran in part: REST switches
 tracking and reads the position, and tracking off, recall, tracking on works with one person. T2, T3, T7 with a second
-person, the rest of T8 and any real array haven't run. The commands are `version |
+person, the rest of T8 and any real array haven't run. `--switch-tracking` does off, recall, on in one step and is tested
+against fakes. The commands are `version |
 save | recall | home | position | moveto | probe-tcp | tracking | rest-position | rest-recall | rest-save | doctor |
 route | run | watch | calibrate | capture | mock | listen`. The next person starts with "Where to pick up" in
 `.claude/PROJECT_CONTEXT.md`: bench setup, then T2, T7 and T8 in `docs/test-plan.md`. Nothing goes to an outside

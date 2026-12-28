@@ -30,13 +30,14 @@ from ec20_voice_steer.events import PositionEvent
 from ec20_voice_steer.listener import ListenError, serve
 from ec20_voice_steer.mocks import MOCKS, UDP_MOCKS, serve_mock
 from ec20_voice_steer.rest import TRACKING_MODES, Ec20Rest, RestError
-from ec20_voice_steer.router import WIDE, Router, load_zone_config
+from ec20_voice_steer.router import WIDE, Camera, Router, load_zone_config
 from ec20_voice_steer.scenarios import SCENARIOS
 from ec20_voice_steer.settings import SOURCE, Settings, SettingsError, TargetError, check_target, load_settings
 from ec20_voice_steer.sources import SourceError
 from ec20_voice_steer.sources.registry import make_source
 from ec20_voice_steer.sources.shure import PORT as SHURE_PORT
 from ec20_voice_steer.steer import Steerer, describe, run_bridge
+from ec20_voice_steer.tracking import TrackingSwitch
 from ec20_voice_steer.visca import MAX_PRESET, PORT, Framing, ReplyKind, ViscaIP, parse_pan_tilt, probe_tcp
 
 
@@ -56,6 +57,13 @@ def _preset(value: str) -> int:
     if not 0 <= n <= MAX_PRESET:
         raise argparse.ArgumentTypeError(f"preset must be 0-{MAX_PRESET}")
     return n
+
+
+SWITCH_HELP = (
+    "if the camera's tracking is on, turn it off for the recall and on again after it, over the REST API "
+    "(needs EC20_STEER_USER and EC20_STEER_PASSWORD)"
+)
+NO_LOGIN = "no REST login: set EC20_STEER_USER and EC20_STEER_PASSWORD in .env"
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -85,6 +93,8 @@ def build_parser() -> argparse.ArgumentParser:
     for name, text in (("save", "save the current position as preset N"), ("recall", "move to preset N")):
         p = sub.add_parser(name, help=text)
         p.add_argument("preset", type=_preset, metavar="N")
+        if name == "recall":
+            p.add_argument("--switch-tracking", action="store_true", help=SWITCH_HELP)
     sub.add_parser("position", help="ask the camera for its pan and tilt position")
     moveto = sub.add_parser("moveto", help="move to an absolute pan and tilt position, in the camera's own steps")
     moveto.add_argument("pan", type=int)
@@ -113,6 +123,7 @@ def build_parser() -> argparse.ArgumentParser:
     route.add_argument("--log", type=Path, default=Path("docs/run.log"), help="append each recall here")
     route.add_argument("--mic", action="store_true", help="laptop mic level trigger instead of keys (needs [mic])")
     route.add_argument("--threshold", type=float, default=0.05, help="mic RMS above this is zone 1, else zone 2")
+    route.add_argument("--switch-tracking", action="store_true", help=SWITCH_HELP)
     run = sub.add_parser("run", help="read talker positions from the source in a config file and steer the camera")
     run.add_argument("--config", type=Path, required=True, help="bridge config file (see config.example.yaml)")
     run.add_argument("--log", type=Path, default=Path("docs/run.log"), help="append each decision here")
@@ -175,11 +186,13 @@ def _visca_target(args: argparse.Namespace, settings: Settings) -> tuple[Framing
     return Framing.RAW, args.port or settings.port or Framing.RAW.default_port
 
 
-async def _one_shot(cam: ViscaIP, args: argparse.Namespace, completion_s: float) -> int:
+async def _one_shot(
+    cam: ViscaIP, args: argparse.Namespace, completion_s: float, switch: TrackingSwitch | None = None
+) -> int:
     command, preset = args.command, getattr(args, "preset", None)
     started = time.monotonic()
     if command == "recall" and preset is not None:
-        reply = await cam.recall(preset)
+        reply = await (switch or cam).recall(preset)
     elif command == "save" and preset is not None:
         reply = await cam.save(preset)
     elif command == "home":
@@ -195,10 +208,13 @@ async def _one_shot(cam: ViscaIP, args: argparse.Namespace, completion_s: float)
     if position is not None:
         print(f"pan {position[0]} tilt {position[1]}")
     if reply.kind is ReplyKind.ACK:
-        extra = await cam.completion(completion_s)
+        extra = await (switch or cam).completion(completion_s)
         print(extra if extra.kind is not ReplyKind.TIMEOUT else f"no completion within {completion_s:g} s")
     if command == "recall" and reply.kind is ReplyKind.ERROR:
-        print("the camera refused the recall. If its auto tracking is on, turn tracking off and try again")
+        print(
+            "the camera refused the recall. If its auto tracking is on, turn tracking off and try again, "
+            "or use --switch-tracking"
+        )
     return 1 if reply.kind in (ReplyKind.TIMEOUT, ReplyKind.ERROR) else 0
 
 
@@ -240,16 +256,21 @@ async def _run_mic(router: Router, threshold: float) -> None:
     print(f"mic mode: RMS > {threshold} is zone 1, else zone 2 (ctrl-c to quit)")
     with sd.InputStream(channels=1, samplerate=16000, blocksize=8000, callback=on_block):
         while True:
-            await router.event(await zones.get())
+            zone = await zones.get()
+            while not zones.empty():  # a slow recall lets blocks pile up, and only the newest says who is talking
+                zone = zones.get_nowait()
+            await router.event(zone)
 
 
-async def _run(args: argparse.Namespace, cam: ViscaIP | None) -> int:
+async def _run(args: argparse.Namespace, cam: Camera | None) -> int:
     """`run` with no camera is the dry run. The source is built before anything is sent, so a bad config
     file moves nothing."""
     cfg = await asyncio.to_thread(load_config, args.config)
     if not cfg.regions:
         raise ConfigError(f"{args.config} has no regions yet: make some with ec20-steer calibrate")
     source = make_source(cfg.source, load_settings())
+    if cam is None and cfg.camera.switch_tracking:
+        print("dry run: tracking would be turned off for each recall and on again after it, if it is on")
     if args.capture:
         await asyncio.to_thread(check_new_capture, args.capture, args.append)
     recorder = Recorder(args.capture) if args.capture else None
@@ -326,16 +347,22 @@ async def _capture(args: argparse.Namespace) -> int:
     return 0
 
 
-async def _rest(ip: str, args: argparse.Namespace, timeout_s: float) -> int:
-    """`tracking` and the `rest-*` commands: the camera's HTTP REST API, signed in with the login from `.env`."""
-    settings = load_settings()
+def _open_rest(ip: str, settings: Settings, timeout_s: float) -> Ec20Rest | None:
+    """The camera's REST API, signed in with the login from `.env`, or None when there is no login."""
     password = settings.password.get_secret_value() if settings.password else ""
     if not settings.user or not password:
-        print("no REST login: set EC20_STEER_USER and EC20_STEER_PASSWORD in .env", file=sys.stderr)
-        return 2
-    api = Ec20Rest.open(
+        return None
+    return Ec20Rest.open(
         ip, settings.user, password, timeout_s, https=settings.rest_https, verify_tls=settings.rest_verify_tls
     )
+
+
+async def _rest(ip: str, args: argparse.Namespace, timeout_s: float) -> int:
+    """`tracking` and the `rest-*` commands: the camera's HTTP REST API, signed in with the login from `.env`."""
+    api = _open_rest(ip, load_settings(), timeout_s)
+    if api is None:
+        print(NO_LOGIN, file=sys.stderr)
+        return 2
     try:
         if args.command == "rest-position":
             print(await api.get_position())
@@ -399,11 +426,8 @@ async def _doctor(ip: str, args: argparse.Namespace, settings: Settings, timeout
         line(answered, check, f"{reply}{hint}")
     except OSError as exc:
         line(False, check, f"can't send from this machine ({_why(exc)})")
-    password = settings.password.get_secret_value() if settings.password else ""
-    if settings.user and password:
-        api = Ec20Rest.open(
-            ip, settings.user, password, timeout_s, https=settings.rest_https, verify_tls=settings.rest_verify_tls
-        )
+    api = _open_rest(ip, settings, timeout_s)
+    if api is not None:
         try:
             param = await api.get_ai_param()
             line(True, "camera REST sign-in", f"tracking enable={param.get('enable')} mode={param.get('mode')}")
@@ -462,8 +486,9 @@ async def _main(args: argparse.Namespace) -> int:
     except TargetError as exc:
         print(exc, file=sys.stderr)
         return 2
+    switching = getattr(args, "switch_tracking", False)
     if args.command == "run":
-        await asyncio.to_thread(load_config, args.config)
+        switching = (await asyncio.to_thread(load_config, args.config)).camera.switch_tracking
     timeout_s = args.timeout or settings.timeout_s
     if args.command == "probe-tcp":
         print(f"tcp port {args.tcp_port}: {await probe_tcp(ip, args.tcp_port, timeout_s)}")
@@ -473,17 +498,37 @@ async def _main(args: argparse.Namespace) -> int:
     if args.command in ("tracking", "rest-position", "rest-recall", "rest-save"):
         return await _rest(ip, args, timeout_s)
     framing, port = _visca_target(args, settings)
-    cam = await ViscaIP.open(ip, port, timeout_s, framing)
+    completion_s = max(settings.completion_s, timeout_s)
+    api = _open_rest(ip, settings, timeout_s) if switching else None
+    if switching and api is None:
+        print(NO_LOGIN, file=sys.stderr)
+        return 2
     try:
-        if args.command == "run":
-            return await _run(args, cam)
-        if args.command == "route":
-            router = Router(cam, load_zone_config(args.config), log_path=args.log)
-            await (_run_mic(router, args.threshold) if args.mic else _run_keys(router))
-            return 0
-        return await _one_shot(cam, args, max(settings.completion_s, timeout_s))
+        cam = await ViscaIP.open(ip, port, timeout_s, framing)
+        switch = TrackingSwitch(cam, api, completion_s) if api is not None else None
+        try:
+            code = await _steer(cam, switch, args, completion_s)
+        finally:
+            try:
+                if switch is not None:
+                    await switch.close()
+            finally:
+                cam.close()
+        return 1 if switch is not None and switch.owed else code
     finally:
-        cam.close()
+        if api is not None:
+            await api.close()
+
+
+async def _steer(cam: ViscaIP, switch: TrackingSwitch | None, args: argparse.Namespace, completion_s: float) -> int:
+    """The VISCA commands. `switch` stands in for the camera on every recall when tracking has to be switched."""
+    if args.command == "run":
+        return await _run(args, switch or cam)
+    if args.command == "route":
+        router = Router(switch or cam, load_zone_config(args.config), log_path=args.log)
+        await (_run_mic(router, args.threshold) if args.mic else _run_keys(router))
+        return 0
+    return await _one_shot(cam, args, completion_s, switch)
 
 
 def main(argv: Sequence[str] | None = None) -> int:

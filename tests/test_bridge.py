@@ -341,3 +341,82 @@ async def test_stopping_the_reconnect_loop_runs_the_sessions_cleanup_at_once() -
     await anext(stream)
     await stream.aclose()  # type: ignore[attr-defined]
     assert cleaned == ["done"]
+
+
+# a recall that takes seconds, as one that switches tracking does
+
+
+class ListSource:
+    """Hands over every event at once, as if they had queued up behind a slow recall."""
+
+    def __init__(self, events: list[PositionEvent]) -> None:
+        self._events = events
+
+    async def connect(self) -> None:
+        pass
+
+    async def events(self):  # type: ignore[no-untyped-def]
+        for ev in self._events:
+            yield ev
+
+    async def close(self) -> None:
+        pass
+
+
+class SlowCam(FakeCam):
+    def __init__(self, clock: Clock, done_at: list[float]) -> None:
+        super().__init__()
+        self.clock, self.done_at = clock, done_at
+
+    async def recall(self, preset: int) -> Reply:
+        reply = await super().recall(preset)
+        if self.done_at:
+            self.clock.t = self.done_at.pop(0)
+        return reply
+
+
+LECTERN_SPOT, BOARD_SPOT, SEAT_SPOT = (0.0, 0.8), (2.5, 0.8), (0.0, 5.0)
+
+
+def talking(*turns: tuple[float, tuple[float, float]]) -> list[PositionEvent]:
+    """Each turn is two seconds at one spot, an event every 100 ms, on the test clock that starts at 100."""
+    return [
+        PositionEvent("test", 100.0 + start + i / 10, 0.0, x=spot[0], y=spot[1])
+        for start, spot in turns
+        for i in range(20)
+    ]
+
+
+async def steer_slowly(events: list[PositionEvent], done_at: list[float]) -> SlowCam:
+    cfg, clock = load_config(EXAMPLE), Clock()
+    cam = SlowCam(clock, done_at)
+    engine = DecisionEngine(cfg.engine, cfg.regions)
+    await run_bridge(ListSource(events), engine, Steerer(cam, echo=lambda _: None), clock=clock)  # type: ignore[arg-type]
+    return cam
+
+
+async def test_decisions_that_queued_up_behind_a_slow_recall_are_not_replayed() -> None:
+    events = talking((0.0, LECTERN_SPOT), (2.0, SEAT_SPOT), (4.0, BOARD_SPOT), (6.0, BOARD_SPOT))
+    cam = await steer_slowly(events, [105.75, 108.5])
+    assert cam.recalled == [1, 2]
+
+
+async def test_a_talker_who_left_and_came_back_during_a_slow_recall_moves_nothing() -> None:
+    events = talking((0.0, LECTERN_SPOT), (2.0, SEAT_SPOT), (4.0, LECTERN_SPOT), (6.0, LECTERN_SPOT))
+    cam = await steer_slowly(events, [105.75])
+    assert cam.recalled == [1]
+
+
+async def test_a_decision_left_over_when_the_source_ends_is_still_sent() -> None:
+    cam = await steer_slowly(talking((0.0, LECTERN_SPOT), (2.0, SEAT_SPOT)), [105.0, 106.0])
+    assert cam.recalled == [1, 3]
+
+
+def test_switching_tracking_is_off_unless_the_config_asks_for_it(tmp_path: Path) -> None:
+    assert load_config(EXAMPLE).camera.switch_tracking is False
+    path = tmp_path / "config.yaml"
+    path.write_text(EXAMPLE.read_text() + "\ncamera:\n  switch_tracking: true\n")
+    assert load_config(path).camera.switch_tracking is True
+    path.write_text(EXAMPLE.read_text() + "\ncamera:\n  swich_tracking: true\n")
+    with pytest.raises(ConfigError, match="camera.swich_tracking"):
+        load_config(path)

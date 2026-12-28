@@ -1,6 +1,6 @@
 # Drift check: A design note
 
-This is a design note, not a feature. Nothing on this page is built, and nothing on it should be built before the bench rows named below have results. It says how the bridge could notice that the camera has drifted away from the presenter, what it could do about it, and which bench results decide between the options.
+This is a design note, not a feature. Apart from option C, the tracking switch, nothing on this page is built, and nothing more on it should be built before the bench rows named below have results. It says how the bridge could notice that the camera has drifted away from the presenter, what it could do about it, and which bench results decide between the options.
 
 ## The gap
 
@@ -69,6 +69,8 @@ Option A is the one to aim for, because it is the only one that acts when the ca
 T6 step 14 has its answer: the camera refuses a VISCA recall while Presenter tracking is on, so the correction needs option C. REST can switch tracking on this camera (T8 steps 12 and 14). T7 step 12 with a second person comes next.
 
 ## Shape of the code, if it is built
+
+Option C is built: `tracking.py`, behind `--switch-tracking` and `camera.switch_tracking`. The drift check itself, options A and B, is not.
 
 - A pure function decides: given the region the talker holds, whether one talker has held it for the dwell time, the latest reading, and that region's window, return "leave it" or "re-assert". It sends nothing, so it is tested the way the engine is, with no camera.
 - The steerer owns the reading and the re-assert, because it is the only part that holds the camera. A dry run has no camera to read, so it can't say whether it would re-assert. It prints that the drift check is on and skipped.

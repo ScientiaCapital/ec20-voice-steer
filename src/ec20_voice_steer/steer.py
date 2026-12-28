@@ -4,8 +4,10 @@ A `Steerer` built without a camera is the dry run. It has nothing to send with, 
 """
 
 import asyncio
+import math
 import time
 from collections.abc import Awaitable, Callable
+from dataclasses import replace
 from pathlib import Path
 
 from ec20_voice_steer.engine import Decision, DecisionEngine
@@ -13,7 +15,7 @@ from ec20_voice_steer.events import PositionEvent
 from ec20_voice_steer.listener import say
 from ec20_voice_steer.router import Camera, append_line
 from ec20_voice_steer.sources import PositionSource
-from ec20_voice_steer.visca import Reply
+from ec20_voice_steer.visca import Reply, ReplyKind
 
 DRY_RUN = "dry run, nothing sent"
 
@@ -75,6 +77,9 @@ async def run_bridge(
 
     The engine is ticked with each event's own time, and with the clock whenever the source is quiet for
     `tick_s`, which is how silence is noticed.
+
+    A recall that switches tracking can take seconds, and events queue up behind it. The engine still sees every one of
+    them, but only the last decision they lead to is acted on, so the camera doesn't replay moves that are over.
     """
     queue: asyncio.Queue[PositionEvent | None] = asyncio.Queue()
 
@@ -85,9 +90,30 @@ async def run_bridge(
         finally:
             queue.put_nowait(None)
 
+    busy_until = -math.inf
+    waiting: Decision | None = None
+    sent: int | None = None
+
     async def act(decision: Decision | None) -> None:
-        if decision is not None:
-            await steerer.apply(decision)
+        nonlocal busy_until, waiting, sent
+        if decision is None:
+            return
+        if decision.at < busy_until:
+            waiting = decision
+            return
+        started = clock()
+        reply = await steerer.apply(decision)
+        failed = reply is not None and reply.kind in (ReplyKind.ERROR, ReplyKind.TIMEOUT)
+        sent = None if failed else decision.preset
+        if clock() - started > tick_s:
+            busy_until = clock()
+
+    async def catch_up() -> None:
+        """Act on the decision left over from the events that queued up, unless the camera is already there."""
+        nonlocal waiting
+        decision, waiting = waiting, None
+        if decision is not None and decision.preset != sent:
+            await act(replace(decision, at=clock()))
 
     await source.connect()
     task = asyncio.create_task(pump())
@@ -96,10 +122,13 @@ async def run_bridge(
             try:
                 ev = await asyncio.wait_for(queue.get(), tick_s)
             except TimeoutError:
+                await catch_up()
                 await act(engine.tick(clock()))
                 continue
             if ev is None:
                 break
+            if ev.monotonic >= busy_until:
+                await catch_up()
             await act(engine.tick(ev.monotonic))
             if on_event is not None:
                 seen = on_event(ev)
@@ -107,6 +136,7 @@ async def run_bridge(
                     await seen
             await act(engine.feed(ev))
         await task
+        await catch_up()
         await act(engine.tick(clock()))
     finally:
         task.cancel()
