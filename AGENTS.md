@@ -96,6 +96,7 @@ uv run ec20-steer --help
 | `docs/ec20-visca-findings.md` | What the bench found about the EC20 and VISCA, with date, firmware, and evidence |
 | `docs/atnd1061-recipe.md` | How to point an Audio-Technica ATND1061 at an EC20, and the checklist for testing it |
 | `docs/site-run-sheet.md` | The order of work for a first visit to a room with a Shure array and an EC20 |
+| `docs/drift-check.md` | A design note on noticing a camera that has drifted. Nothing in it is built |
 | `docs/calibration.md` | How to make a region by standing in a spot and talking |
 | `docs/review-brief.md`, `docs/gate-0-checklist.md` | What the Epiphan reviewers are asked to check, the gates, and the list they tick at gate 0 |
 | `docs/protocol-notes/` | Per array: what is documented, with its source, and what is unverified |

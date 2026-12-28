@@ -10,6 +10,7 @@
 uv run pytest -q
 bash tests/hook-test.sh
 uv run ruff check . && uv run ruff format --check .
+uv run mypy
 ```
 
 ## Review

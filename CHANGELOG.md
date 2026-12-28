@@ -8,7 +8,7 @@ says what was tested and how.
 
 ### Added
 - EC20 REST client and the `tracking`, `rest-position`, `rest-recall` and `rest-save` commands, with the camera
-  login in `.env`. Written from Epiphan's EC20 REST API spec, so each call is a bench test (T8, #30).
+  login in `.env`. Written from Epiphan's EC20 REST API spec, so each call is a bench test (T8).
 - `ec20-steer doctor`, a read-only preflight for the camera, the REST login and the array's port.
 - Site tester guide for the AV person at a test site, and a troubleshooting page.
 - Issue templates for bug reports and bench results.

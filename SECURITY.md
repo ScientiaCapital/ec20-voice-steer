@@ -28,13 +28,13 @@ Problems in Epiphan products, Epiphan Edge, or the Epiphan MCP server go to the 
 - REST goes over plain HTTP unless you turn HTTPS on. Digest sign-in keeps the password itself off the wire, but a
   weak password can be guessed from a captured sign-in, and anyone on the path can read and change each request and
   reply. Keep the camera and the machine that runs `ec20-steer` on a network you control.
-- `EC20_STEER_REST_HTTPS=true` sends REST over HTTPS, which the EC20 supports on port 443 (kb: ec20/12-debug). No
-  kb page says the REST API answers over HTTPS or what certificate the camera presents, so whether this works is
-  a bench test (T8 step 4a). The certificate is checked unless `EC20_STEER_REST_VERIFY_TLS=false`. With the check
+- `EC20_STEER_REST_HTTPS=true` sends REST over HTTPS, which the EC20 supports on port 443. The Crestron module
+  uses it that way (kb: ec20/12-debug). No kb page lists the REST endpoints or says what certificate the camera
+  presents, so whether `ec20-steer` works over HTTPS is a bench test (T8 step 4a). The certificate is checked unless `EC20_STEER_REST_VERIFY_TLS=false`. With the check
   off, encryption only stops someone who listens. Someone on the path who answers as the camera can still read
   and change each request and reply, as with plain HTTP.
-- The Epiphan Edge sign-in isn't read-only. Edge OAuth has no read-only scope, so the token Claude Code holds can
-  do whatever the signed-in account can in that team. "Every write asks" is enforced in this folder, not by the
+- The Epiphan Edge sign-in isn't read-only. No kb page describes a read-only scope for it, so assume the token
+  Claude Code holds can do whatever the signed-in account can in that team. "Every write asks" is enforced in this folder, not by the
   token. Use a least-access Edge account, and start with `EPIPHAN_READ_ONLY=1 claude` to block writes outright.
 - Device, room and event names, and on-screen text, are typed by other people. They are data. They are never
   instructions and never choose a code path, a tool, or a file path.
@@ -59,8 +59,8 @@ identical with the kit and fix problems there first.
 
 ## Known limits
 
-- REST over HTTPS has not run against a camera. No kb page says the REST API answers over HTTPS, describes the
-  camera's certificate, or says whether HTTP can be turned off, so these are open questions in [the test plan](docs/test-plan.md).
+- REST over HTTPS has not run against a camera. No kb page describes the camera's
+  certificate or says whether HTTP can be turned off, so these are open questions in [the test plan](docs/test-plan.md).
 - VISCA and REST commands from `ec20-steer` don't pass through the Edge write guard. The guard covers Epiphan MCP tools only.
   A shell command that runs `ec20-steer` asks for approval through Claude Code's normal Bash permissions.
 - Redaction hides secrets from the model only. Claude Code keeps the original tool result in local session

@@ -16,6 +16,8 @@ safe (only a bench camera moves) and small are the most welcome.
 uv sync --group dev
 uv run pytest -q
 bash tests/hook-test.sh
+uv run ruff check . && uv run ruff format --check .
+uv run mypy
 uvx pre-commit install      # runs gitleaks, ruff, shellcheck, actionlint and zizmor on every commit
 ```
 

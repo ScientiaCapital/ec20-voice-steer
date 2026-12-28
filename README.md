@@ -29,6 +29,8 @@ Put an Epiphan EC20 back on the presenter from a ceiling microphone array's talk
 
 A lecture room asked for a correction, not a replacement. When a camera's own tracking ends up on the wrong person, something has to put it back on the presenter without a human. A ceiling microphone array already knows where the person talking is. `ec20-steer run` reads those talker positions, decides which saved preset fits, and recalls that preset on the EC20. The bridge is this program on a small computer, so the room needs no tracking processor.
 
+That correction is the goal, and it isn't finished. Today the bridge recalls a preset when the talker moves to a new region. It can't yet notice a camera that has drifted while the talker stays put. The [drift check note](docs/drift-check.md) has the options.
+
 The recall is a VISCA message. The EC20 docs list Sony VISCA on port 52381, a port that can't be changed ([EC20 network settings](https://kb.epiphan.com/ec20/ec20-network-settings)). That page doesn't name the transport. On December 27, 2026, one bench EC20 on firmware 3.6.44 gave no reply on UDP 52381, with or without the VISCA over IP header. It did answer VISCA with no header on UDP 1259, and preset save and recall worked there, so `ec20-steer` uses that form by default. The evidence is in the [findings](docs/ec20-visca-findings.md).
 
 Some arrays, such as the Audio-Technica ATND1061, can send a recall themselves and need no bridge ([recipe](docs/atnd1061-recipe.md)). The ATND1061 sends VISCA over IP to port 52381, so that path depends on why the port gave no reply. That's an open question for Epiphan engineering.
@@ -55,13 +57,13 @@ Each row is written out in the [test plan](docs/test-plan.md), with a place for 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/architecture-dark.svg">
-    <img alt="A ceiling microphone array, or a laptop standing in for it, sends a VISCA preset recall to the EC20 over UDP. Pearl Mini records the EC20 over NDI or RTSP and Epiphan Edge shares the clip. A bench test also sends Dante audio from the array into the EC20 and on to Pearl Nano over RTSP or SRT." src="docs/assets/architecture-light.svg" width="880">
+    <img alt="A ceiling microphone array, or a laptop standing in for it, sends a VISCA preset recall to the EC20 over UDP. The plan is that Pearl Mini records the EC20 over NDI|HX or RTSP and the clip is shared from Epiphan Edge. A bench test also sends Dante audio from the array into the EC20 and on to Pearl Nano over RTSP or SRT." src="docs/assets/architecture-light.svg" width="880">
   </picture>
 </p>
 
-The diagram shows the camera side. An array that reports positions reaches the camera through the bridge in [Steering from talker position](#steering-from-talker-position). The laptop stand-in (`ec20-steer route`) sends the standard Sony preset recall with no header, to UDP 1259. An array such as the ATND1061 sends its recall as VISCA over IP to port 52381 instead ([recipe](docs/atnd1061-recipe.md), from Audio-Technica's manual), so a pass with the laptop doesn't carry over to that array by itself. T4 in the [test plan](docs/test-plan.md) tests a real one. Pearl Mini takes the EC20 in as a network source and records, and Epiphan Edge gives remote access to that recording. Neither step needs code.
+The diagram shows the camera side. An array that reports positions reaches the camera through the bridge in [Steering from talker position](#steering-from-talker-position). The laptop stand-in (`ec20-steer route`) sends the standard Sony preset recall with no header, to UDP 1259. An array such as the ATND1061 sends its recall as VISCA over IP to port 52381 instead ([recipe](docs/atnd1061-recipe.md), from Audio-Technica's manual), so a pass with the laptop doesn't carry over to that array by itself. T4 in the [test plan](docs/test-plan.md) tests a real one. The plan for T3, not yet run, is that Pearl Mini takes the EC20 in over NDI|HX or RTSP ([pearl-family/network-ip-video-inputs-and-ndi-support](https://kb.epiphan.com/pearl-family/network-ip-video-inputs-and-ndi-support)), records, and uploads the recording to Epiphan Edge. That upload needs the file management subscription ([pearl-family/configure-afu-to-epiphan-edge](https://kb.epiphan.com/pearl-family/configure-afu-to-epiphan-edge)). Neither step needs code.
 
-The EC20 also takes Dante audio in, two channels (one stereo pair), and has no Dante output ([EC20 feature list](https://kb.epiphan.com/ec20/ec20-feature-list)). Pearl Nano takes one RTSP or SRT source at a time, with audio embedded. T5 tests whether one array can both steer the camera and feed the room audio through it to a Pearl Nano, with no Dante adapter in the rack.
+The EC20 also takes Dante audio in, two channels (one stereo pair), and has no Dante output ([EC20 feature list](https://kb.epiphan.com/ec20/ec20-feature-list)). Pearl Nano takes one RTSP or SRT source at a time, with audio embedded ([pearl-nano/pearl-nano-av-inputs](https://kb.epiphan.com/pearl-nano/pearl-nano-av-inputs)), and doesn't support Dante audio ([pearl-family/network-ip-video-inputs-and-ndi-support](https://kb.epiphan.com/pearl-family/network-ip-video-inputs-and-ndi-support)). T5 tests whether one array can both steer the camera and feed the room audio through it to a Pearl Nano, with no Dante adapter in the rack.
 
 What's verified, what's a bench test, and what's still unknown is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -123,6 +125,7 @@ To work on the code without a camera:
 uv run pytest -q                   # unit tests, no network
 bash tests/hook-test.sh            # Edge write guard, redaction and secrets hook
 uv run ruff check . && uv run ruff format --check .
+uv run mypy
 ```
 
 | Path | What it is |
@@ -131,6 +134,7 @@ uv run ruff check . && uv run ruff format --check .
 | `config.example.yaml` | An example bridge config that runs with nothing on the bench |
 | `docs/test-plan.md` | The bench tests and the open questions |
 | `docs/ARCHITECTURE.md` | What is verified, what is a bench test, and what is unknown |
+| `docs/drift-check.md` | A design note on noticing a camera that has drifted. Nothing in it is built |
 | `docs/review-brief.md` | What is shown and what isn't, how to check it, and the gates before any outside site |
 | `docs/troubleshooting.md` | What each error means and what to check |
 | `docs/site-tester-guide.md` | What a site's AV person needs to know before testing it in a room |
