@@ -15,7 +15,7 @@ Each reviewer fills in their own copy. Don't write a site, a customer or a perso
   ```
 
   The filter drops the documentation range `192.0.2.0/24`, loopback, and the unspecified and broadcast addresses. What is left should be placeholders only. On December 27, 2026 it printed nine lines: a version number in `.pre-commit-config.yaml`, the multicast group from Audio-Technica's manual in `docs/atnd1061-recipe.md`, two made-up addresses in `tests/hook-test.sh`, and the multicast and public-address test cases in `tests/test_cli.py` and `tests/test_shure.py`. Any other line needs an explanation
-- [ ] No customer, school, room or person names in the files, the commit messages or the pull requests. The contact in `pyproject.toml` and `SECURITY.md` is support@epiphan.com. The maintainer's name remains in two places: the Epiphan Edge Claude Kit's copyright line in `NOTICE`, which that license requires, and the first name in `.claude/rules/epiphan-safety.md`
+- [ ] No customer, school, room or person names in the files, the commit messages or the pull requests. The contact in `pyproject.toml` and `SECURITY.md` is support@epiphan.com. One person's name remains, in the Epiphan Edge Claude Kit's copyright line in `NOTICE`, which that license requires
 - [ ] Nothing about unannounced hardware or firmware, and no timing or alignment claim across devices
 - [ ] `.env`, bench logs, captures and local notes are gitignored and absent from the history
 
