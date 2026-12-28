@@ -13,6 +13,12 @@ def test_defaults_have_no_camera_address() -> None:
     assert (settings.timeout_s, settings.completion_s) == (1.0, 5.0)
 
 
+def test_rest_defaults_to_plain_http_with_the_certificate_check_on() -> None:
+    settings = load_settings()
+    assert settings.rest_https is False
+    assert settings.rest_verify_tls is True
+
+
 def test_reads_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("EC20_STEER_IP", FAKE_IP)
     monkeypatch.setenv("EC20_STEER_TIMEOUT_S", "2.5")

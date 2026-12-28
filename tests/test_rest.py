@@ -1,5 +1,6 @@
 import asyncio
 import json
+import ssl
 
 import httpx
 import pytest
@@ -19,6 +20,7 @@ class FakeCamera:
     def __init__(self, replies: dict[tuple[str, str], tuple[int, object]] | None = None) -> None:
         self.requests: list[httpx.Request] = []
         self.replies = replies or {}
+        self.opened_with: dict[str, bool] = {}
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         if not request.headers.get("authorization", "").startswith("Digest "):
@@ -153,9 +155,10 @@ REAL_OPEN = Ec20Rest.open
 
 
 def use_camera(monkeypatch: pytest.MonkeyPatch, camera: FakeCamera) -> None:
-    def fake_open(ip: str, user: str, password: str, timeout_s: float, transport: object = None) -> Ec20Rest:
+    def fake_open(ip: str, user: str, password: str, timeout_s: float, **kwargs: bool) -> Ec20Rest:
         assert (ip, user, password) == (FAKE_IP, USER, PASSWORD)
-        return REAL_OPEN(ip, user, password, timeout_s, transport=httpx.MockTransport(camera))
+        camera.opened_with = kwargs
+        return REAL_OPEN(ip, user, password, timeout_s, transport=httpx.MockTransport(camera), **kwargs)
 
     monkeypatch.setattr(cli.Ec20Rest, "open", staticmethod(fake_open))
 
@@ -428,3 +431,84 @@ async def test_an_ipv6_camera_address_is_bracketed_in_the_url() -> None:
     finally:
         await rest.close()
     assert camera.requests[-1].url.host == "fd00::5"
+
+
+async def test_rest_uses_plain_http_unless_https_is_asked_for() -> None:
+    for https, scheme in ((False, "http"), (True, "https")):
+        camera = FakeCamera({("GET", "/api/v1/ai/param"): (200, {"enable": "off"})})
+        client = Ec20Rest.open(FAKE_IP, USER, PASSWORD, 1.0, transport=httpx.MockTransport(camera), https=https)
+        try:
+            await client.get_ai_param()
+        finally:
+            await client.close()
+        assert camera.requests[0].url.scheme == scheme
+        assert camera.requests[0].url.port is None  # the scheme's own port: 80, or 443 for HTTPS
+
+
+def test_the_certificate_check_is_on_unless_it_is_turned_off(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[object] = []
+
+    class Recorder:
+        def __init__(self, **kwargs: object) -> None:
+            seen.append(kwargs["verify"])
+
+    monkeypatch.setattr(httpx, "AsyncClient", Recorder)
+    Ec20Rest.open(FAKE_IP, USER, PASSWORD, 1.0, https=True)
+    Ec20Rest.open(FAKE_IP, USER, PASSWORD, 1.0, https=True, verify_tls=False)
+    assert seen == [True, False]
+
+
+async def test_an_untrusted_certificate_says_so_without_the_address() -> None:
+    def untrusted(request: httpx.Request) -> httpx.Response:
+        cause = ssl.SSLCertVerificationError(1, "[SSL: CERTIFICATE_VERIFY_FAILED] self-signed certificate")
+        raise httpx.ConnectError(f"can't connect to {FAKE_IP}") from cause
+
+    client = Ec20Rest.open(FAKE_IP, USER, PASSWORD, 1.0, transport=httpx.MockTransport(untrusted), https=True)
+    try:
+        with pytest.raises(RestError) as info:
+            await client.get_ai_param()
+    finally:
+        await client.close()
+    assert "certificate isn't trusted" in str(info.value)
+    assert FAKE_IP not in str(info.value)
+
+
+def test_the_cli_passes_the_https_settings_to_the_client(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    set_login(monkeypatch)
+    monkeypatch.setenv("EC20_STEER_REST_HTTPS", "true")
+    monkeypatch.setenv("EC20_STEER_REST_VERIFY_TLS", "false")
+    camera = FakeCamera({("GET", "/api/v1/ai/param"): (200, {"enable": "off", "mode": "zone"})})
+    use_camera(monkeypatch, camera)
+    assert cli.main(["--ip", FAKE_IP, "tracking", "status"]) == 0
+    assert camera.opened_with == {"https": True, "verify_tls": False}
+    assert camera.requests[0].url.scheme == "https"
+
+
+def test_doctor_says_how_rest_is_carried(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    use_visca(monkeypatch)
+    assert cli.main(["--ip", FAKE_IP, "doctor"]) == 0
+    assert "REST over http (sign-in not encrypted)" in capsys.readouterr().out
+    monkeypatch.setenv("EC20_STEER_REST_HTTPS", "true")
+    use_visca(monkeypatch)
+    assert cli.main(["--ip", FAKE_IP, "doctor"]) == 0
+    assert "REST over https\n" in capsys.readouterr().out
+    monkeypatch.setenv("EC20_STEER_REST_VERIFY_TLS", "false")
+    use_visca(monkeypatch)
+    assert cli.main(["--ip", FAKE_IP, "doctor"]) == 0
+    assert "REST over https (certificate not checked)" in capsys.readouterr().out
+
+
+def test_doctor_signs_in_the_way_its_settings_line_says(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    set_login(monkeypatch)
+    monkeypatch.setenv("EC20_STEER_REST_HTTPS", "true")
+    use_visca(monkeypatch)
+    camera = FakeCamera({("GET", "/api/v1/ai/param"): (200, {"enable": "off", "mode": "zone"})})
+    use_camera(monkeypatch, camera)
+    assert cli.main(["--ip", FAKE_IP, "doctor"]) == 0
+    assert "REST over https\n" in capsys.readouterr().out
+    assert camera.opened_with == {"https": True, "verify_tls": True}
+    assert camera.requests[0].url.scheme == "https"

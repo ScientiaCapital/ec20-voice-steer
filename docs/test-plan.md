@@ -211,6 +211,7 @@ Epiphan's published [EC20 REST API spec](https://epiphan-video.github.io/pearl_a
 | 2 | Turn tracking off and on in the web interface, running step 1 after each | The `enable` value follows the web interface | | |
 | 3 | `uv run ec20-steer rest-position` at preset A, then at preset B, then at A again | Unknown. The readings differ between A and B and repeat at A. Note the numbers and whether the zoom value moves with the preset | | The spec doesn't give units. Compare with T6 step 8 |
 | 4 | Move the camera in the web interface, then `rest-position` | The reading follows the camera | | |
+| 4a | Set `EC20_STEER_REST_HTTPS=true` in `.env`, then `uv run ec20-steer tracking status`. If it says the certificate isn't trusted, note that, then repeat with `EC20_STEER_REST_VERIFY_TLS=false` | Unknown. The same fields as step 1 print | | The EC20 supports HTTPS on port 443 (kb: ec20/12-debug). No kb page describes the certificate. Note what the browser says about it at `https://` and the camera's address. Set both variables back afterward |
 
 ### Presets
 
@@ -252,3 +253,5 @@ Epiphan's published [EC20 REST API spec](https://epiphan-video.github.io/pearl_a
 - Does `POST /ai/param` switch tracking and its mode on this camera, and which `mode` value is Presenter (T8 steps 1, 11 and 12)?
 - Does `GET /movement/current-position` give a reading that differs between presets and repeats, and in what units (T8 step 3)?
 - Do presets saved over VISCA and over REST share one store, and do they behave the same while tracking is on (T8 steps 6, 7 and 13)?
+- Does the REST API answer over HTTPS, and what certificate does the camera present (T8 step 4a)? Not documented.
+- Can HTTP be turned off on the camera, so the login can't be sent without encryption? Not documented. A question for Epiphan engineering.

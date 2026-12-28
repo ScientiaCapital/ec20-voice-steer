@@ -7,9 +7,15 @@ Nothing in it has run on a camera yet, so each call here is a bench test until a
 signs in with HTTP Digest (MD5) using the camera's administrator login, and every value in a request body is a JSON
 string, not a number or a boolean.
 
+By default the calls go over plain HTTP, so Digest keeps the password itself off the wire and nothing else is
+hidden. `https=True` uses HTTPS instead, which the EC20 serves on port 443 (kb: ec20/12-debug). No kb page
+says the REST API answers there or what certificate the camera presents, so that path is a bench test too (T8).
+See SECURITY.md.
+
 Like VISCA, these calls move or reconfigure a camera. Use them only against the bench EC20 named in the session.
 """
 
+import ssl
 from dataclasses import dataclass
 from typing import Any
 
@@ -52,12 +58,15 @@ class Ec20Rest:
         password: str,
         timeout_s: float,
         transport: httpx.AsyncBaseTransport | None = None,
+        https: bool = False,
+        verify_tls: bool = True,
     ) -> "Ec20Rest":
         host = f"[{ip}]" if ":" in ip else ip  # an IPv6 address needs brackets in a URL
         client = httpx.AsyncClient(
-            base_url=f"http://{host}{BASE_PATH}",
+            base_url=f"{'https' if https else 'http'}://{host}{BASE_PATH}",
             auth=httpx.DigestAuth(user, password),
             timeout=timeout_s,
+            verify=verify_tls,
             transport=transport,
         )
         return cls(client)
@@ -71,6 +80,8 @@ class Ec20Rest:
         except httpx.TimeoutException:
             raise RestError(f"{method} {path}: no reply before the timeout") from None
         except httpx.HTTPError as exc:
+            if _is_certificate_failure(exc):
+                raise RestError(f"{method} {path}: {CERTIFICATE_NOT_TRUSTED}") from None
             raise RestError(f"{method} {path}: {type(exc).__name__}") from None
         if response.status_code == 401:
             raise RestError(f"{method} {path}: sign-in refused (check EC20_STEER_USER and EC20_STEER_PASSWORD)")
@@ -118,6 +129,21 @@ class Ec20Rest:
     async def save_preset(self, number: int) -> None:
         """Overwrites the preset with no undo."""
         await self._call("POST", "/presets/save", {"presetNumber": _preset(number)})
+
+
+CERTIFICATE_NOT_TRUSTED = "the camera's HTTPS certificate isn't trusted by this machine (see SECURITY.md)"
+
+
+def _is_certificate_failure(exc: BaseException) -> bool:
+    """True if a certificate check failed anywhere in the chain of causes behind `exc`."""
+    seen: BaseException | None = exc
+    for _ in range(8):
+        if seen is None:
+            return False
+        if isinstance(seen, ssl.SSLCertVerificationError) or "CERTIFICATE_VERIFY_FAILED" in str(seen):
+            return True
+        seen = seen.__cause__ or seen.__context__
+    return False
 
 
 def _preset(number: int) -> str:

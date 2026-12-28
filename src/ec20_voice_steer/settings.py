@@ -24,6 +24,10 @@ class Settings(BaseSettings):
     """The camera's administrator login for the REST API. No default."""
     password: SecretStr | None = None
     """The camera's administrator password for the REST API. No default, and never printed."""
+    rest_https: bool = False
+    """Reach the REST API over HTTPS on port 443 (kb: ec20/12-debug). Off by default. Untested until T8 runs."""
+    rest_verify_tls: bool = True
+    """Check the camera's certificate when `rest_https` is on. Turning it off gives up knowing it is the camera."""
     source_host: str | None = None
     """The array's control address. No default, for the same reason as the camera address."""
     source_port: int | None = Field(default=None, ge=1, le=65535)
