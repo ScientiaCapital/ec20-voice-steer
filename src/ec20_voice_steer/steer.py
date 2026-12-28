@@ -13,7 +13,7 @@ from ec20_voice_steer.events import PositionEvent
 from ec20_voice_steer.listener import say
 from ec20_voice_steer.router import Camera, append_line
 from ec20_voice_steer.sources import PositionSource
-from ec20_voice_steer.visca import Reply, ReplyKind
+from ec20_voice_steer.visca import Reply
 
 DRY_RUN = "dry run, nothing sent"
 
@@ -37,7 +37,7 @@ class Steerer:
             line += f" ({DRY_RUN})"
         else:
             reply = await self.cam.recall(decision.preset)
-            line += " reply=" + ("timeout" if reply.kind is ReplyKind.TIMEOUT else "ok")
+            line += f" reply={reply.status}"
         self.echo(line)
         if self.log_path is not None:
             await asyncio.to_thread(append_line, self.log_path, line)

@@ -130,6 +130,13 @@ class Reply:
             return b""
         return self.raw[HEADER.size :] if self.framed else self.raw
 
+    @property
+    def status(self) -> str:
+        """One word or two for a log line. An error reply is a refusal, never "ok"."""
+        if self.kind is ReplyKind.TIMEOUT:
+            return "timeout"
+        return f"refused ({self.body.hex()})" if self.kind is ReplyKind.ERROR else "ok"
+
     def __str__(self) -> str:
         if self.raw is None:
             return str(self.kind)

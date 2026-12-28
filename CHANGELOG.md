@@ -18,6 +18,8 @@ says what was tested and how.
   CI job that runs it.
 
 ### Fixed
+- A recall the camera refuses is logged as `reply=refused` with the error, not as `reply=ok`. `ec20-steer recall` says so
+  and exits 1, and the router lets the same zone ask again.
 - `ec20-steer --help` opens with a whole sentence.
 - With no header, a completion left over from one recall was read as the reply to the next, which could hide a timeout in
   `run` and `route`. Leftover replies are now dropped.

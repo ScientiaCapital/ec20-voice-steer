@@ -197,7 +197,9 @@ async def _one_shot(cam: ViscaIP, args: argparse.Namespace, completion_s: float)
     if reply.kind is ReplyKind.ACK:
         extra = await cam.completion(completion_s)
         print(extra if extra.kind is not ReplyKind.TIMEOUT else f"no completion within {completion_s:g} s")
-    return 1 if reply.kind is ReplyKind.TIMEOUT else 0
+    if command == "recall" and reply.kind is ReplyKind.ERROR:
+        print("the camera refused the recall. If its auto tracking is on, turn tracking off and try again")
+    return 1 if reply.kind in (ReplyKind.TIMEOUT, ReplyKind.ERROR) else 0
 
 
 async def _run_keys(router: Router) -> None:
