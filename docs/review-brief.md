@@ -23,7 +23,7 @@ the EC20's VISCA and REST interfaces. [README](../README.md) and [ARCHITECTURE](
 | Position bridge: engine, regions, calibrate, capture, replay | Works against mock arrays | Unit tests and `ec20-steer run --dry-run` on a scripted scenario |
 | Shure MXA source | Built from Shure's published command strings. Not run on an array | [protocol note](protocol-notes/shure.md) |
 | Sennheiser, Nureva, Yamaha sources | Partly built. Not run on an array | [protocol notes](protocol-notes/) |
-| EC20 REST client | Built from Epiphan's EC20 REST API spec, which is not a kb page. Not run on a camera | [test plan T8](test-plan.md) |
+| EC20 REST client | Built from Epiphan's published [EC20 REST API spec](https://epiphan-video.github.io/pearl_api_swagger_ui/?product=EC20). Not run on a camera | [test plan T8](test-plan.md) |
 | What the EC20 does with each VISCA message | Partly known: T6 steps 1 to 12 and 19 ran on one bench EC20 | [test plan T6](test-plan.md), [findings](ec20-visca-findings.md) |
 | Whether a recall holds while the camera's tracking is on | Unknown. It decides whether the design works | [test plan T7](test-plan.md) |
 
@@ -76,8 +76,8 @@ To run all of it in one go, use `bash scripts/review-checklist.sh`. CI runs the 
   and the bench EC20 gave no reply there on UDP, with or without the header. It answered VISCA with no header on UDP
   1259, and the version inquiry on TCP 5678. Is that the intended interface, and is 52381 expected to answer? An array
   that can only send VISCA over IP to 52381 depends on this.
-- Whether the REST spec is final, and whether it may be cited and used as it is. Its examples disagree on a few value
-  names, so engineering's answer goes into T8.
+- Whether the published REST spec is final, and whether this repository may cite it and build on it as it is. Its
+  examples disagree on the tracking start position and the start area, so engineering's answer goes into T8.
 - What an outside site may be promised: a test, no support, and no firmware change.
 - Where the reviewers hear about testing: an email list or a chat channel, agreed up front.
 
