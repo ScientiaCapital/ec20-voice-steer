@@ -487,15 +487,15 @@ def test_the_cli_passes_the_https_settings_to_the_client(
 
 
 def test_doctor_says_how_rest_is_carried(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
-    use_visca(monkeypatch, [None, VERSION_REPLY])
+    use_visca(monkeypatch)
     assert cli.main(["--ip", FAKE_IP, "doctor"]) == 0
     assert "REST over http (sign-in not encrypted)" in capsys.readouterr().out
     monkeypatch.setenv("EC20_STEER_REST_HTTPS", "true")
-    use_visca(monkeypatch, [None, VERSION_REPLY])
+    use_visca(monkeypatch)
     assert cli.main(["--ip", FAKE_IP, "doctor"]) == 0
     assert "REST over https\n" in capsys.readouterr().out
     monkeypatch.setenv("EC20_STEER_REST_VERIFY_TLS", "false")
-    use_visca(monkeypatch, [None, VERSION_REPLY])
+    use_visca(monkeypatch)
     assert cli.main(["--ip", FAKE_IP, "doctor"]) == 0
     assert "REST over https (certificate not checked)" in capsys.readouterr().out
 
@@ -505,7 +505,7 @@ def test_doctor_signs_in_the_way_its_settings_line_says(
 ) -> None:
     set_login(monkeypatch)
     monkeypatch.setenv("EC20_STEER_REST_HTTPS", "true")
-    use_visca(monkeypatch, [None, VERSION_REPLY])
+    use_visca(monkeypatch)
     camera = FakeCamera({("GET", "/api/v1/ai/param"): (200, {"enable": "off", "mode": "zone"})})
     use_camera(monkeypatch, camera)
     assert cli.main(["--ip", FAKE_IP, "doctor"]) == 0
