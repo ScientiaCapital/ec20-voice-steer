@@ -5,7 +5,7 @@ it touches, what we need from you, and how to stop and put everything back.
 
 ec20-voice-steer is a proof of concept, not an Epiphan product, and it isn't supported like one. It reads talker
 positions from a ceiling array and recalls a saved preset on an Epiphan EC20 when the talker moves to a new spot.
-So far it has only run against simulated arrays. We can't promise it works in your room, and finding out is the
+So far it has only read simulated arrays, and its camera commands have been tried on one EC20 on our bench. We can't promise it works in your room, and finding out is the
 point of the test.
 
 ## What it does
@@ -14,8 +14,8 @@ point of the test.
   array's Control IP address.
 - It matches each position to a region you define (for example lectern, board, seats), and decides whether the
   shot should change.
-- It sends a VISCA over IP preset recall to the EC20 on UDP port 52381. That port can't be changed on the camera
-  (kb: ec20/ec20-network-settings).
+- It sends a VISCA preset recall to the EC20 on UDP port 1259. That's the UDP port's default on the camera's Port tab
+  (kb: ec20/ec20-network-settings), and the port our bench camera answered on.
 - It runs as one program on one laptop. It has no cloud part, and it connects only to the two addresses you give
   it, the array and the camera.
 
@@ -47,7 +47,9 @@ Please send these before the visit, so a blocked port or a separate network does
 5. Which presets the camera already has saved, and how the room recalls them now (a control system, a sensor, or
    straight to the camera).
 6. A network port that can reach both the array and the camera. If they are on separate networks, tell us, and ask
-   your network team early whether a laptop may reach the array's TCP 2202 and the camera's UDP 52381.
+   your network team early whether a laptop may reach the array's TCP 2202 and the camera's UDP 1259. Tell us if
+   the camera's Port tab shows another UDP port. We may ask for UDP 52381 as well, the port the EC20 docs list for Sony
+   VISCA, because our bench camera didn't answer there and yours may differ.
 7. Whether anything else talks to the array's command port today, such as Crestron, Extron or Q-SYS, and whether it
    already uses talker position reporting.
 8. Where the camera gets lost today. For example, when a student asks a question from a certain spot, or when the
@@ -92,7 +94,8 @@ Everything stays on the laptop unless you choose to send it.
 
 ## Known limits
 
-- Nothing has run against a real array or a real room yet. The Shure support was written from Shure's published
+- Nothing has run against a real array or in a real room yet. On our bench, preset save and recall worked on one EC20 on
+  firmware 3.6.44, with its auto tracking off. Your camera's firmware may behave differently. The Shure support was written from Shure's published
   command strings and tested against a simulated array.
 - We don't yet know what the camera does with a preset recall while its own auto tracking is on. The first rooms
   may need tracking off for voice steering.

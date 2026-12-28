@@ -12,21 +12,24 @@ reviewers have signed off at gate 0 below.
 
 A small program that reads talker positions from a ceiling microphone array and recalls a saved preset on an EC20, so
 the camera goes back to the presenter without a human and without a tracking processor. It also has bench commands for
-the EC20's VISCA over IP and REST interfaces. [README](../README.md) and [ARCHITECTURE](ARCHITECTURE.md) have the detail.
+the EC20's VISCA and REST interfaces. [README](../README.md) and [ARCHITECTURE](ARCHITECTURE.md) have the detail.
 
 ## What is shown, and what isn't
 
 | Area | State | Evidence |
 |---|---|---|
-| VISCA over IP client, zone router | Works against a fake camera | Unit tests. Not run on an EC20 |
+| VISCA client | Preset save and recall worked on one bench EC20, firmware 3.6.44, on December 27, 2026, with no header on UDP 1259. UDP 52381 gave no reply | [findings](ec20-visca-findings.md), [test plan T1](test-plan.md) |
+| Zone router | Works against a fake camera | Unit tests. Not run on an EC20 |
 | Position bridge: engine, regions, calibrate, capture, replay | Works against mock arrays | Unit tests and `ec20-steer run --dry-run` on a scripted scenario |
 | Shure MXA source | Built from Shure's published command strings. Not run on an array | [protocol note](protocol-notes/shure.md) |
 | Sennheiser, Nureva, Yamaha sources | Partly built. Not run on an array | [protocol notes](protocol-notes/) |
 | EC20 REST client | Built from Epiphan's EC20 REST API spec, which is not a kb page. Not run on a camera | [test plan T8](test-plan.md) |
-| What the EC20 does with each VISCA message | Unknown until the bench runs | [test plan T6](test-plan.md), [findings](ec20-visca-findings.md) |
+| What the EC20 does with each VISCA message | Partly known: T6 steps 1 to 12 and 19 ran on one bench EC20 | [test plan T6](test-plan.md), [findings](ec20-visca-findings.md) |
 | Whether a recall holds while the camera's tracking is on | Unknown. It decides whether the design works | [test plan T7](test-plan.md) |
 
-Nothing in this repository has run against a real EC20 or a real array. The product claims in the docs cite
+One bench EC20 has been tested, with tracking off. The position bridge, the zone router and the REST client haven't run
+against a real EC20, and nothing has run against a real array. The changed defaults (no header, UDP 1259) come from that
+bench run and haven't been run again on the camera since the change. The product claims in the docs cite
 kb.epiphan.com page ids, or are marked as bench tests.
 
 ## Check it yourself
@@ -64,6 +67,10 @@ comment in that file. `watch` contacts no camera.
 
 - Where the repository lives. It should be in an Epiphan organization, with the maintainers named as owners.
 - Who reviews pull requests for main, and who may approve sharing with an outside site.
+- Which VISCA interface a third party should use. The docs list Sony VISCA on port 52381 (kb: ec20/ec20-network-settings),
+  and the bench EC20 gave no reply there on UDP, with or without the header. It answered VISCA with no header on UDP
+  1259, and the version inquiry on TCP 5678. Is that the intended interface, and is 52381 expected to answer? An array
+  that can only send VISCA over IP to 52381 depends on this.
 - Whether the REST spec is final, and whether it may be cited and used as it is. Its examples disagree on a few value
   names, so engineering's answer goes into T8.
 - What an outside site may be promised: a test, no support, and no firmware change.

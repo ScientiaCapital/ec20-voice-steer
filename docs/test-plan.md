@@ -6,6 +6,8 @@ Fill in as you go. Each row answers one question. Use a bench EC20 only, and kee
 
 First bench run: December 27, 2026, one bench EC20, firmware 3.6.44 as shown on its Device Info page. The laptop and the camera were on the same subnet with no VPN, and tracking was off (Presenter mode selected, Track switch off). Steps 2 to 5 ran as `ec20-steer --raw --port 1259 ...`. Step 6 wasn't run.
 
+Those runs used the old defaults: the VISCA over IP header, UDP 52381, and a 1 second wait for each reply. The defaults are now no header, UDP 1259, and up to 5 seconds for a completion after an ACK. To repeat step 1 as it ran, use `ec20-steer --header version`.
+
 | Step | Command | Expected | Result | Notes |
 |---|---|---|---|---|
 | 1 | `uv run ec20-steer version` | ACK or completion, not a timeout | No reply (timeout) on the default port and framing. `COMPLETION 90500052ff` with `--raw --port 1259` | Confirms UDP 52381 is open. On this bench it gave no reply: 3 runs, timeout at 1001 ms, and `doctor` reported the same. `--raw version` on 52381 (2 runs) and `--port 1259 version` with the header also got no reply. `--raw --port 1259`: completion after 6 ms, and 11 ms on a later run |
@@ -38,12 +40,12 @@ Run `uv run ec20-steer route`. Each recall is appended to `docs/run.log`, which 
 
 ## T4: A real ATND1061DAN (when one is available)
 
-Check the array against the laptop first, so nothing moves until its packets look right. The EC20 takes Sony VISCA on UDP 52381, and the port can't be changed (kb: ec20/ec20-network-settings).
+Check the array against the laptop first, so nothing moves until its packets look right. The EC20 takes Sony VISCA on UDP 52381, and the port can't be changed (kb: ec20/ec20-network-settings). The bench EC20 gave no reply there on December 27, 2026 (T1 step 1), so run `ec20-steer --header version` against the camera before moving the array to it.
 
 | Step | Expected | Result |
 |---|---|---|
 | Run `uv run ec20-steer listen --bind` with the laptop's bench network address (it binds 127.0.0.1 without one) and point the array's camera control target at that address, port 52381 | Each zone event shows up as a decoded packet | |
-| Talk in zone 1, then zone 2 | `preset recall` lines carry the label `same bytes as ec20-steer` | |
+| Talk in zone 1, then zone 2 | `preset recall` lines carry the label `same bytes as ec20-steer --header` | |
 | Read the preset numbers | Note which byte the array's preset 1 sends. Audio-Technica's manual says the byte is the preset number minus 1, so `00`. Then check on the camera, in the next part of T4, which EC20 preset that byte recalls | |
 | Set Talk To Recall Preset and the Silent Setting in Digital Microphone Manager, then talk briefly and stay quiet | Note whether a short utterance is held back by the array, and whether a quiet room sends a home recall. Compare with the router's debounce and home in the back and forth rows | |
 | Watch for `!` lines | No missing header, no unrecognized message, and no sequence jumps. Note any that appear. Whether the EC20 accepts them is checked on the camera next | |
@@ -82,6 +84,8 @@ The Epiphan pages list Sony VISCA on port 52381, which can't be changed (kb: ec2
 `save` overwrites a preset with no undo. Run a `save` row only on a preset number the maintainer named for this test.
 
 First bench run: December 27, 2026, one bench EC20, firmware 3.6.44 as shown on its Device Info page, tracking off. Steps 1 to 12 and 19 ran. Unless Notes say otherwise, steps 3 to 12 ran as `ec20-steer --raw --port 1259 ...` with `--timeout` set to 5 or 3 seconds. Steps 13 to 18 weren't run.
+
+The defaults have changed since that run (see T1). To repeat step 1 as it ran, use `ec20-steer --header version`. For step 2, use `ec20-steer --raw --port 52381 version`. The sequence reset question in step 4 needs `--header` and a camera that answers it.
 
 ### Header, replies, and sequence numbers
 

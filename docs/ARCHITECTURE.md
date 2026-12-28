@@ -11,7 +11,7 @@ today, often:   ceiling array  ->  tracking processor  ->  EC20
 tested here:    ceiling array  ->  EC20
 ```
 
-Until a real array is on the bench, `ec20-steer route` plays its part. It sends the same VISCA bytes the array would, so a pass with the stand-in carries over.
+Until a real array is on the bench, `ec20-steer route` plays its part. It sends the preset recall with no header to UDP 1259, the form the bench EC20 answered. An array that sends VISCA over IP to port 52381 is a separate question, because the bench EC20 gave no reply on UDP 52381. Why is an open question for Epiphan engineering.
 
 ## Signal path
 
@@ -19,7 +19,7 @@ Until a real array is on the bench, `ec20-steer route` plays its part. It sends 
 |---|---|---|
 | 1 | A talker speaks in zone N | The array, or a key press or mic level on the laptop |
 | 2 | Zone N maps to preset P, unless the debounce drops it | `src/ec20_voice_steer/router.py`, `zones.default.json` |
-| 3 | A VISCA over IP preset recall goes to the EC20 on UDP 52381 | `src/ec20_voice_steer/visca.py` |
+| 3 | A VISCA preset recall goes to the EC20 on UDP 1259 with no header, or on UDP 52381 in the VISCA over IP header with `--header` | `src/ec20_voice_steer/visca.py` |
 | 4 | Pearl Mini takes the EC20 in over NDI or RTSP and records the shot changes | Pearl Mini, no code |
 | 5 | Epiphan Edge shows the recording and shares the clip | Epiphan Edge, a Claude session step, no code |
 
@@ -29,7 +29,7 @@ Some arrays report where the talker is and can't send a camera command. For thos
 
 ```text
 ceiling array   ->   position source   ->   decision engine   ->   steerer   ->   EC20
-or a mock array      one event shape        regions, dwell,        or a dry       VISCA over IP
+or a mock array      one event shape        regions, dwell,        or a dry       VISCA
                      for every array        hysteresis, silence    run            preset recall
 ```
 
@@ -40,7 +40,7 @@ or a mock array      one event shape        regions, dwell,        or a dry     
 | 3 | The engine matches the event to a region and decides whether the shot should change | `engine.py`, `regions.py`, the config file |
 | 4 | The steerer recalls the preset, or only prints the decision in a dry run | `steer.py`, `visca.py` |
 
-Nothing in this path has run against a real array or a real EC20. What each array's documentation says, and what is unverified, is in `docs/protocol-notes/`. What the EC20 does with each VISCA message is T6 in the test plan, and the answers go in `docs/ec20-visca-findings.md`.
+This path hasn't run against a real array or a real EC20. The VISCA client it uses ran on one bench EC20 on December 27, 2026. What each array's documentation says, and what is unverified, is in `docs/protocol-notes/`. What the EC20 does with each VISCA message is T6 in the test plan, and the answers go in `docs/ec20-visca-findings.md`.
 
 ## Verified
 
@@ -52,7 +52,9 @@ Nothing in this path has run against a real array or a real EC20. What each arra
 
 ## Packet format used
 
-Each datagram is an 8-byte header and a VISCA message. The header is the payload type (`0x0100` command, `0x0110` inquiry, `0x0200` control), the payload length, and a sequence number, all big-endian. Preset recall for camera address 1 is `81 01 04 3F 02 pp FF`, and preset save is `81 01 04 3F 01 pp FF`. This is the Sony VISCA over IP framing. The Epiphan pages confirm the port and that VISCA over IP is supported, and T1 confirms the framing on the bench.
+By default each datagram is the VISCA message alone, sent to UDP 1259. With `--header` it is an 8-byte header and the message, sent to UDP 52381. The header is the payload type (`0x0100` command, `0x0110` inquiry, `0x0200` control), the payload length, and a sequence number, all big-endian. Preset recall for camera address 1 is `81 01 04 3F 02 pp FF`, and preset save is `81 01 04 3F 01 pp FF`. The Epiphan pages confirm port 52381 and that VISCA over IP is supported. On December 27, 2026, one bench EC20 (firmware 3.6.44) answered the headerless form on UDP 1259 and gave no reply on UDP 52381 ([findings](ec20-visca-findings.md)).
+
+A headerless message carries no sequence number. The client drops replies that were already waiting when it sends, and completions of an earlier command. An ACK or an error that arrives after its command timed out can still be taken for the reply to the next one.
 
 ## Bench tests
 
@@ -68,7 +70,7 @@ These are in `docs/test-plan.md`:
 
 ## Unknown
 
-- Whether the EC20 sends a VISCA completion after the ACK.
+- Why the bench EC20 gave no reply on UDP 52381, and whether headerless VISCA on UDP 1259 and TCP 5678 is the intended third-party interface.
 - Whether a VISCA preset recall wins over auto tracking when tracking is on.
 - Whether dropping a zone change during the debounce, instead of deferring it, is good enough in a real room.
 - Whether Dante audio is embedded in the EC20's HDMI and SDI outputs, or only in its network streams. The EC20 takes Dante audio in and has no Dante output (ec20/ec20-feature-list).

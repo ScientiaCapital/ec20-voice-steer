@@ -42,15 +42,18 @@ without it.
 ## Data model
 
 The EC20 is a camera with a single fixed channel (`channel_id` 1) in Epiphan Edge, and several Edge tools don't
-apply to it. VISCA control happens outside Edge entirely, straight from `ec20-steer` to the camera on UDP 52381.
+apply to it. VISCA control happens outside Edge entirely, straight from `ec20-steer` to the camera on UDP 1259
+with no header, or on UDP 52381 with `--header`.
 Pearl Mini or Pearl Nano takes the EC20 as a network source and does the recording and streaming, and that's the
 part Edge can see.
 
 ## Now
 
 Proof of concept. Everything is tested without hardware: a fake VISCA transport, a fake REST camera, and mock arrays
-(Shure, Sennheiser, Nureva, Yamaha). Nothing has run against a real EC20 or a real array. The commands are `version |
+(Shure, Sennheiser, Nureva, Yamaha). On December 27, 2026, T1 steps 1 to 5 and T6 steps 1 to 12 and 19 ran on one
+bench EC20, firmware 3.6.44. It answered headerless VISCA on UDP 1259, now the default, and gave no reply on UDP 52381,
+which is an open question for Epiphan engineering. Tracking, T2, T3, T7, T8 and any real array haven't run. The commands are `version |
 save | recall | home | position | moveto | probe-tcp | tracking | rest-position | rest-recall | rest-save | doctor |
 route | run | watch | calibrate | capture | mock | listen`. The next person starts with "Where to pick up" in
-`.claude/PROJECT_CONTEXT.md`: bench setup, then T1, T2, T6, T7 and T8 in `docs/test-plan.md`. Nothing goes to an outside
+`.claude/PROJECT_CONTEXT.md`: bench setup, then T1 step 6, T2, T6 step 13, T7 and T8 in `docs/test-plan.md`. Nothing goes to an outside
 site before the Epiphan reviewers sign off at gate 0 in `docs/review-brief.md`.
