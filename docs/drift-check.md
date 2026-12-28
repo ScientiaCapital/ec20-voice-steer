@@ -1,6 +1,6 @@
 # Drift check: A design note
 
-This is a design note, not a feature. Nothing on this page is built, and nothing on it should be built before the bench rows named below have results. It says how the bridge could notice that the camera has drifted away from the presenter, what it could do about it, and which bench results decide between the options.
+This is a design note, not a feature. Apart from option C, the tracking switch, nothing on this page is built, and nothing more on it should be built before the bench rows named below have results. It says how the bridge could notice that the camera has drifted away from the presenter, what it could do about it, and which bench results decide between the options.
 
 ## The gap
 

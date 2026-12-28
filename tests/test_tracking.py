@@ -123,6 +123,7 @@ async def test_a_missing_completion_does_not_keep_tracking_off() -> None:
     assert await switch.recall(2) is ACK
     assert bench.log == ["read", "off", "recall 2", "completion", "on"]
     assert await switch.completion() is SILENT
+    assert "no completion within 10 s" in bench.said[0]
 
 
 async def test_when_turning_tracking_on_fails_it_says_so_and_the_next_recall_tries_again() -> None:
@@ -231,6 +232,23 @@ def test_recall_with_switch_tracking_switches_around_the_recall(
     assert len(wires[0].sent) == 2 and wires[0].closed
     out = capsys.readouterr().out
     assert "ACK 9041ff" in out and "no completion within" in out
+
+
+def test_recall_exits_1_when_tracking_could_not_be_turned_on_again(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    set_login(monkeypatch)
+    camera = FakeCamera(TRACKING_ON)
+    use_camera(monkeypatch, camera)
+    use_visca(monkeypatch, [ACK.raw])
+
+    async def set_tracking(self: object, enable: bool | None = None, mode: str | None = None) -> None:
+        if enable:
+            raise RestError("POST /ai/param: HTTP 500")
+
+    monkeypatch.setattr(cli.Ec20Rest, "set_tracking", set_tracking)
+    assert cli.main(["--ip", FAKE_IP, "recall", "2", "--switch-tracking"]) == 1
+    assert "TRACKING IS STILL OFF" in capsys.readouterr().out
 
 
 def test_recall_with_switch_tracking_leaves_tracking_that_is_off(monkeypatch: pytest.MonkeyPatch) -> None:

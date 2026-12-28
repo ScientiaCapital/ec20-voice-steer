@@ -93,6 +93,10 @@ class TrackingSwitch:
             await self.sleep(RETRY_EVERY_S)
         if reply.kind is ReplyKind.ACK:
             self._completed = await self.cam.completion(self.completion_s)
+            if self._completed.kind is not ReplyKind.COMPLETION:
+                self.echo(
+                    f"no completion within {self.completion_s:g} s, so the camera may not have reached preset {preset}"
+                )
         return reply
 
     async def _turn_on(self) -> None:

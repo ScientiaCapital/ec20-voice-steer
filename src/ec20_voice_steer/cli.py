@@ -256,7 +256,10 @@ async def _run_mic(router: Router, threshold: float) -> None:
     print(f"mic mode: RMS > {threshold} is zone 1, else zone 2 (ctrl-c to quit)")
     with sd.InputStream(channels=1, samplerate=16000, blocksize=8000, callback=on_block):
         while True:
-            await router.event(await zones.get())
+            zone = await zones.get()
+            while not zones.empty():  # a slow recall lets blocks pile up, and only the newest says who is talking
+                zone = zones.get_nowait()
+            await router.event(zone)
 
 
 async def _run(args: argparse.Namespace, cam: Camera | None) -> int:
@@ -504,13 +507,14 @@ async def _main(args: argparse.Namespace) -> int:
         cam = await ViscaIP.open(ip, port, timeout_s, framing)
         switch = TrackingSwitch(cam, api, completion_s) if api is not None else None
         try:
-            return await _steer(cam, switch, args, completion_s)
+            code = await _steer(cam, switch, args, completion_s)
         finally:
             try:
                 if switch is not None:
                     await switch.close()
             finally:
                 cam.close()
+        return 1 if switch is not None and switch.owed else code
     finally:
         if api is not None:
             await api.close()

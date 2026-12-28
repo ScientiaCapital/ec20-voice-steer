@@ -11,6 +11,7 @@ says what was tested and how.
   login in `.env`. Written from Epiphan's EC20 REST API spec, and partly run on one bench EC20 (T8).
 - `--switch-tracking` for `recall` and `route`, and `camera.switch_tracking` for `run`: if the camera's tracking is on, turn
   it off for the recall and on again after it. Off by default, needs the REST login, and is tested against a fake camera.
+  The command exits with 1 if tracking couldn't be turned on again.
 - `engine.go_home`. Set it to false to leave the camera where it is on silence and when more than one person talks.
 - `ec20-steer doctor`, a read-only preflight for the camera, the REST login and the array's port.
 - Site tester guide for the AV person at a test site, and a troubleshooting page.
