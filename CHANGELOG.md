@@ -14,15 +14,18 @@ says what was tested and how.
 - Issue templates for bug reports and bench results.
 - A review brief for the Epiphan reviewers, with the gates before any outside site.
 - This changelog.
+- `config.mock-shure.yaml` and `scripts/review-checklist.sh`, so the review brief's checklist runs as written, and a
+  CI job that runs it.
 
 ### Fixed
+- `ec20-steer --help` opens with a whole sentence.
 - With no header, a completion left over from one recall was read as the reply to the next, which could hide a timeout in
   `run` and `route`. Leftover replies are now dropped.
 - A copy of `.env.example` with only the camera address filled in now loads. The empty array port used to stop it.
 - The mock arrays no longer print a traceback when a client quits without closing the connection.
 
 ### Tested
-- 554 unit tests, no network. The REST client runs against a fake camera that issues a real Digest challenge.
+- Unit tests with no network. The REST client runs against a fake camera that issues a real Digest challenge.
 
 ### Changed
 - `ec20-steer` sends VISCA with no header to UDP 1259 by default, the form one bench EC20 (firmware 3.6.44) answered on

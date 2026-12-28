@@ -45,11 +45,14 @@ uv run ruff check . && uv run ruff format --check .
 uv run ec20-steer --help
 uv run ec20-steer --dry-run run --config config.example.yaml     # a scripted room, decisions printed, nothing sent
 uv run ec20-steer mock --source shure --scenario question        # in one terminal: a mock Shure array
-EC20_STEER_SOURCE_HOST=127.0.0.1 uv run ec20-steer watch --config config.yaml   # in another: see positions and decisions
+EC20_STEER_SOURCE_HOST=127.0.0.1 uv run ec20-steer watch --config config.mock-shure.yaml   # in another: positions and decisions
 ```
 
-For the last pair, `config.yaml` is a copy of `config.example.yaml` with `source.type: shure` and the `frame` from the
-comment in that file. `watch` contacts no camera.
+For the last pair, `config.mock-shure.yaml` is `config.example.yaml` with `source.type: shure` and the frame the mock
+uses. `watch` contacts no camera. It prints each position the mock reports, and a line that starts with `>>>` for each
+decision: the lectern, then the seats, then the lectern again. Stop both with Ctrl-C.
+
+To run all of it in one go, use `bash scripts/review-checklist.sh`. CI runs the same script on every pull request.
 
 ## What we ask you to review
 
@@ -62,7 +65,8 @@ comment in that file. `watch` contacts no camera.
 4. Positioning. The words "proof of concept" and "not an officially supported Epiphan product" wherever the project
    is described, and whether the Apache 2.0 license and the repository's home fit how Epiphan wants it shared.
 5. Whether it works: run the commands above, and read the diffs of anything you care about. Main takes changes only
-   through pull requests, and CI runs lint, unit tests on macOS and Linux, the hook tests, and a secrets scan.
+   through pull requests, and CI runs lint, unit tests on macOS and Linux, the hook tests, this checklist, and a
+   secrets scan.
 
 ## Decisions we need from you
 

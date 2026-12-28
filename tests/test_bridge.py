@@ -15,6 +15,7 @@ from ec20_voice_steer.steer import DRY_RUN, Steerer, describe, run_bridge
 from ec20_voice_steer.visca import Reply, ReplyKind
 
 EXAMPLE = Path(__file__).parent.parent / "config.example.yaml"
+MOCK_SHURE = Path(__file__).parent.parent / "config.mock-shure.yaml"
 
 
 class Clock:
@@ -201,6 +202,13 @@ async def test_an_error_that_is_not_a_network_error_is_not_retried() -> None:
 
 
 # the config file
+
+
+def test_the_mock_shure_config_is_the_example_with_a_shure_source() -> None:
+    example, mock = load_config(EXAMPLE), load_config(MOCK_SHURE)
+    assert mock.source.type == "shure"
+    assert mock.engine == example.engine
+    assert mock.regions == example.regions
 
 
 def test_the_example_config_loads_and_holds_no_address() -> None:

@@ -165,10 +165,10 @@ To put a mock array in the path, run one in a second terminal and point the brid
 
 ```bash
 uv run ec20-steer mock --source shure --scenario question
-EC20_STEER_SOURCE_HOST=127.0.0.1 uv run ec20-steer --dry-run run --config config.yaml
+EC20_STEER_SOURCE_HOST=127.0.0.1 uv run ec20-steer --dry-run run --config config.mock-shure.yaml
 ```
 
-Here `config.yaml` is a copy of the example with `source.type: shure` and the `frame` from the comment in that file. The scenarios are `walk`, `question`, `two-talkers`, and `silence`. Without `--dry-run`, `run` sends each recall to the camera in `.env`. Use a bench EC20 only.
+Here `config.mock-shure.yaml` is the example with `source.type: shure` and the frame the mock uses. The scenarios are `walk`, `question`, `two-talkers`, and `silence`. Without `--dry-run`, `run` sends each recall to the camera in `.env`. Use a bench EC20 only.
 
 ### Config reference
 
@@ -254,7 +254,7 @@ Bench runs can name rooms, people, and camera addresses. None of that belongs in
 
 ## Development
 
-Python 3.12, uv, ruff, and pytest. Work on a branch and open a pull request with the commands you ran and their output. Commit messages follow Conventional Commits. CI runs lint, tests on Linux and macOS, the hook and permission tests, and a gitleaks scan of the full history. Main needs a second reviewer.
+Python 3.12, uv, ruff, and pytest. Work on a branch and open a pull request with the commands you ran and their output. Commit messages follow Conventional Commits. CI runs lint, tests on Linux and macOS, the hook and permission tests, the [review brief](docs/review-brief.md)'s checklist, and a gitleaks scan of the full history. Main needs a second reviewer.
 
 To rebuild the README art after a change, run `python3 scripts/build_readme_art.py`.
 
