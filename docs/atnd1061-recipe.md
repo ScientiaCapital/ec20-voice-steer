@@ -51,6 +51,11 @@ Source: Audio-Technica's ATND1061LK and ATND1061DAN IP Control Specifications, d
 
 The EC20 side: Sony VISCA uses port 52381, and the port can't be changed (kb: ec20/ec20-network-settings).
 
+Open question: on December 27, 2026, one bench EC20 on firmware 3.6.44 gave no reply on UDP 52381, with or without the
+VISCA over IP header. It answered VISCA with no header on UDP 1259 ([findings](ec20-visca-findings.md)). Until Epiphan
+engineering says why, don't assume the EC20 answers this array. Check the camera first with
+`uv run ec20-steer --header version`.
+
 ## Set it up
 
 1. Save the EC20 presets first, one for each zone and one wide shot.
@@ -65,7 +70,7 @@ The EC20 side: Sony VISCA uses port 52381, and the port can't be changed (kb: ec
 These are the rows of T4 in [the test plan](test-plan.md). Record the results there.
 
 - [ ] Each zone event shows up in `listen` as a decoded packet
-- [ ] The `preset recall` lines carry the label `same bytes as ec20-steer`
+- [ ] The `preset recall` lines carry the label `same bytes as ec20-steer --header`
 - [ ] Which byte the array's preset 1 sends (Audio-Technica's manual says `00`), and which EC20 preset that byte
       recalls
 - [ ] Whether the array's Talk To Recall Preset delay and Silent Setting do the job of the router's debounce and
