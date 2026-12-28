@@ -42,7 +42,7 @@ Run `uv run ec20-steer route`. Each recall is appended to `docs/run.log`, which 
 
 ## T4: A real ATND1061DAN (when one is available)
 
-Check the array against the laptop first, so nothing moves until its packets look right. The EC20 docs list Sony VISCA on port 52381, a port that can't be changed (kb: ec20/ec20-network-settings). The bench EC20 gave no reply there over UDP on December 27, 2026 (T1 step 1), so run `ec20-steer --header version` against the camera before moving the array to it.
+Check the array against the laptop first, so nothing moves until its packets look right. The EC20 docs list Sony VISCA on port 52381, a port that can't be changed (kb: ec20/ec20-network-settings). The page names no transport, and `ec20-steer` and `listen` use UDP. The bench EC20 gave no reply there over UDP on December 27, 2026 (T1 step 1), so run `ec20-steer --header version` against the camera before moving the array to it.
 
 | Step | Expected | Result |
 |---|---|---|

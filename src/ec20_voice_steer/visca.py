@@ -5,8 +5,9 @@ It has two framings:
 - Headerless (`Framing.RAW`, the default): the bare VISCA message, on UDP 1259. On December 27, 2026 one bench EC20
   (firmware 3.6.44) answered this form.
 - VISCA over IP (`Framing.HEADER`): an 8-byte header and then the message, on UDP 52381. The Epiphan docs list Sony
-  VISCA on port 52381, which can't be changed (kb: ec20/ec20-network-settings). The same bench EC20 gave no reply
-  there, and why is an open question for Epiphan engineering.
+  VISCA on port 52381, which can't be changed (kb: ec20/ec20-network-settings). The page names
+  no transport, and this client uses UDP. The same bench EC20 gave no reply there, and why is an open question for
+  Epiphan engineering.
 
 The header is:
 
