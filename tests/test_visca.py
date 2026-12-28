@@ -1,4 +1,6 @@
 import asyncio
+from collections.abc import Callable
+from typing import Any
 
 import pytest
 from conftest import PipeWriter, fake_camera, memory_pipe
@@ -11,6 +13,7 @@ from ec20_voice_steer.visca import (
     VERSION_INQUIRY,
     Framing,
     ReplyKind,
+    ViscaIP,
     build_packet,
     pan_tilt_message,
     parse_pan_tilt,
@@ -129,8 +132,7 @@ async def test_receive_for_a_sequence_drops_others() -> None:
 
 
 async def test_raw_framing_sends_the_bare_message_and_no_sequence_reset() -> None:
-    cam, wire = fake_camera([bytes.fromhex("9041ff")])
-    cam.framing = Framing.RAW
+    cam, wire = fake_camera([bytes.fromhex("9041ff")], framing=Framing.RAW)
     await cam.reset_sequence()
     reply = await cam.recall(2)
     assert [p.hex() for p in wire.sent] == ["8101043f0202ff"]
@@ -139,16 +141,14 @@ async def test_raw_framing_sends_the_bare_message_and_no_sequence_reset() -> Non
 
 
 async def test_raw_framing_reads_a_bare_completion_after_the_ack() -> None:
-    cam, wire = fake_camera([bytes.fromhex("9041ff")])
-    cam.framing = Framing.RAW
+    cam, wire = fake_camera([bytes.fromhex("9041ff")], framing=Framing.RAW)
     await cam.recall(2)
     wire._inbox.put_nowait(bytes.fromhex("9051ff"))
     assert (await cam.completion()).kind is ReplyKind.COMPLETION
 
 
 async def test_a_headered_reply_to_a_raw_message_is_not_mistaken_for_an_ack() -> None:
-    cam, _ = fake_camera([ACK])
-    cam.framing = Framing.RAW
+    cam, _ = fake_camera([ACK], framing=Framing.RAW)
     assert (await cam.recall(2)).kind is ReplyKind.OTHER
 
 
@@ -165,6 +165,52 @@ async def test_completion_times_out_when_the_camera_sends_only_an_ack() -> None:
     cam, _ = fake_camera([ACK])
     await cam.recall(2)
     assert (await cam.completion()).kind is ReplyKind.TIMEOUT
+
+
+async def test_a_waiting_completion_is_not_the_reply_to_the_next_headerless_recall() -> None:
+    cam, wire = fake_camera([bytes.fromhex("9041ff"), bytes.fromhex("9042ff")], framing=Framing.RAW)
+    await cam.recall(1)
+    wire._inbox.put_nowait(bytes.fromhex("9051ff"))
+    assert str(await cam.recall(2)) == "ACK 9042ff"
+    assert cam.mismatched == 1
+
+
+async def test_a_late_completion_does_not_hide_a_headerless_timeout() -> None:
+    # The completion of an earlier recall arrives after the second one is sent, and nothing else does.
+    cam, _ = fake_camera([bytes.fromhex("9051ff")], framing=Framing.RAW)
+    assert (await cam.recall(2)).kind is ReplyKind.TIMEOUT
+    assert cam.mismatched == 1
+
+
+async def test_a_headerless_inquiry_skips_the_completion_of_a_command() -> None:
+    cam, wire = fake_camera([bytes.fromhex("9051ff")], timeout_s=0.5, framing=Framing.RAW)
+    asyncio.get_running_loop().call_later(0.01, wire._inbox.put_nowait, bytes.fromhex("90500052ff"))
+    assert str(await cam.inquiry_version()) == "COMPLETION 90500052ff"
+    assert cam.mismatched == 1
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "port", "first"),
+    [
+        ({}, 1259, None),
+        ({"framing": Framing.HEADER}, 52381, build_packet(CONTROL, b"\x01", 0)),
+        ({"port": 9000}, 9000, None),
+    ],
+)
+async def test_open_uses_the_default_port_of_the_framing(
+    monkeypatch: pytest.MonkeyPatch, kwargs: dict[str, Any], port: int, first: bytes | None
+) -> None:
+    seen: list[tuple[str, int]] = []
+    _, wire = fake_camera()
+
+    async def endpoint(factory: Callable[[], object], remote_addr: tuple[str, int]) -> tuple[object, object]:
+        seen.append(remote_addr)
+        return wire, factory()
+
+    monkeypatch.setattr(asyncio.get_running_loop(), "create_datagram_endpoint", endpoint)
+    await ViscaIP.open("192.0.2.10", timeout_s=0.01, **kwargs)
+    assert seen == [("192.0.2.10", port)]
+    assert wire.sent == ([first] if first else [])
 
 
 # pan and tilt
