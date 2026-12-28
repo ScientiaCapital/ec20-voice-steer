@@ -1,6 +1,6 @@
 # Architecture
 
-This page says how ec20-voice-steer is put together, and keeps three things apart: what Epiphan's documentation says, what is a bench test, and what is unknown. The kb.epiphan.com facts were read on November 5, 2026 and checked again on December 27, 2026, with the page id beside each one. The bench results are from one bench EC20 on December 27 and 28, 2026, with tracking off, and are in the [findings](ec20-visca-findings.md). Nothing here comes from memory, and nothing here has run against a real array.
+This page says how ec20-voice-steer is put together, and keeps three things apart: what Epiphan's documentation says, what is a bench test, and what is unknown. The kb.epiphan.com facts were read on November 5, 2026 and checked again on December 27, 2026, with the page id beside each one. The bench results are from one bench EC20 on December 27 and 28, 2026, and are in the [findings](ec20-visca-findings.md). Nothing here comes from memory, and nothing here has run against a real array.
 
 ## The idea
 
@@ -20,7 +20,7 @@ or, for an array that sends VISCA itself:
 | Part | What it does | Where it lives | State |
 |---|---|---|---|
 | Position bridge | Reads talker positions and decides which preset fits | `sources/`, `events.py`, `regions.py`, `engine.py`, `steer.py`, `config.py` | Tested against mock arrays. Not run on an array |
-| VISCA client | Sends the preset recall, and the bench commands | `visca.py` | Ran on one bench EC20 with tracking off |
+| VISCA client | Sends the preset recall, and the bench commands | `visca.py` | Ran on one bench EC20. Recalls are refused while its Presenter tracking is on |
 | REST client | Switches tracking, reads the position, recalls and saves presets | `rest.py` | Tested against a fake camera. Not run on an EC20 |
 | `doctor` | A read-only preflight for the camera and the array | `cli.py` | The VISCA check passed on the bench EC20. The REST and array checks are tested against fakes |
 | Zone router | The laptop stand-in for an array that sends VISCA itself | `router.py`, `zones.default.json` | Tested against a fake camera |
@@ -99,7 +99,7 @@ Pearl Mini takes SRT, RTSP and NDI|HX network video inputs (pearl-family/network
 
 ## Bench tests
 
-These are in [the test plan](test-plan.md). T1 steps 1 to 5 and T6 steps 1 to 12 and 19 ran on one bench EC20. The rest haven't run.
+These are in [the test plan](test-plan.md). T1 and T6 steps 1 to 14, 16 and 19 ran on one bench EC20, and T7 steps 8 and 12 in part. The rest haven't run.
 
 - T1: The EC20 replies to the version inquiry and moves on a preset recall from the laptop.
 - T2: Zone routing, including two talkers going back and forth faster and slower than the debounce.
@@ -115,9 +115,9 @@ Results go in the test plan, and what they show about the camera goes in [the VI
 ## Unknown
 
 - Why the bench EC20 gave no reply on UDP 52381, and whether headerless VISCA on UDP 1259 and TCP 5678 is the intended third-party interface.
-- Whether a preset recall holds while the camera's tracking is on, over VISCA or REST. No page says, and it decides whether the design works (T6 steps 14 to 16, T7, T8 step 13).
-- Which preset numbers VISCA can save and recall, and whether 0 is one of them. Presets saved as 1 and 2 showed as 1 and 2 in the web interface. The specifications give a maximum of 255 (ec20/ec20-technical-specifications) and the web interface's example shows a total out of 50 (ec20/ec20-web-interface-overview).
-- Whether the camera's position reading is good enough to tell that it has drifted while tracking is on. Over VISCA it differed between two presets and repeated with tracking off. It hasn't been read over REST, and the REST spec gives no units.
+- Whether tracking can be switched off and on around a recall from software. Over VISCA, the bench EC20 refused every recall while Presenter tracking was on (T6 step 14). Turning tracking off, recalling, and turning it on again worked by hand with one person. Zone mode, a second person in the room, and REST recalls haven't been tried (T7, T8 steps 11 to 14).
+- Which preset numbers VISCA can save and recall, and whether 0 is one of them. Presets 1 to 4 have the same numbers over VISCA and in the web interface. Nothing has been saved as 0. The specifications give a maximum of 255 (ec20/ec20-technical-specifications) and the web interface's example shows a total out of 50 (ec20/ec20-web-interface-overview).
+- Whether the camera's position reading is good enough to tell that it has drifted while tracking is on. Over VISCA it differed between four presets with tracking off, and it answered and kept changing while tracking moved the camera. It hasn't been read over REST, and the REST spec gives no units.
 - Whether dropping a zone change during the router's debounce, instead of deferring it, is good enough in a real room.
 - Whether Dante audio is embedded in the EC20's HDMI and SDI outputs, or only in its network streams.
 - What a real array sends, and how its own hold or dwell setting interacts with the engine's dwell and the router's debounce. The Nureva source can't sign in yet, and the Yamaha source has no parser yet.

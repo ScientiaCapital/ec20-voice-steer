@@ -48,11 +48,13 @@ EC20 directly? That path is still here (`route`, `listen`, T4 and `docs/atnd1061
   send VISCA over IP to that port depends on the answer. (T1 step 1, T6 steps 1 and 2)
 - Is headerless VISCA on UDP 1259 and TCP 5678 the intended third-party interface? (T6 steps 2, 3, and 19)
 - Is an ACK with no completion the designed reply for a preset that isn't saved? (T6 steps 6 and 10 to 12)
-- Why does a preset saved over VISCA have no preview in the web interface? (T1 steps 2 and 3)
-- When auto tracking is on, does a VISCA preset recall win or does tracking take over? (T1 step 6)
+- Why are preset previews missing or wrong in the web interface? Presets 1, 2 and 4 have none, and 3 shows a picture from
+  before the camera came to the bench. Presets saved later in the web interface do show one. (T1 step 3, findings)
+- Is the camera meant to refuse a recall while Presenter tracking is on (`906041ff`), and how should a third party switch
+  tracking around a recall? (T6 step 14)
 - Is the debounce-drop behavior acceptable for two talkers trading short lines? (T2 back and forth rows)
-- Does a preset recall hold while the camera's tracking is on, and can the camera's position be read well enough to
-  tell that it has drifted? (T6 steps 14 to 16, T7, T8 steps 3 and 13 to 15)
+- After tracking off, recall, tracking on, does tracking pick the right person when someone else is in the room, and can
+  the camera's position be read well enough to tell that it has drifted? (T7, T8 steps 3 and 13 to 15)
 - Is Dante audio embedded in the EC20's HDMI and SDI outputs, or only in its network streams? (T5 step 4)
 - What does the array send exactly, and does its own hold or dwell setting replace the router's debounce? (T4)
 
@@ -60,9 +62,11 @@ EC20 directly? That path is still here (`route`, `listen`, T4 and `docs/atnd1061
 State: on December 27, 2026, T1 steps 1 to 5 and T6 steps 1 to 12 and 19 ran on one bench EC20, firmware 3.6.44 as
 shown on its Device Info page. `ec20-steer` now defaults to what that camera answered: no header, UDP 1259, and up to
 5 seconds for a completion. `--header` is the old form. On December 28, 2026, `version`, `doctor`, `recall 2` and
-`recall 1` worked with the new defaults on the same camera, with tracking off. Results are in `docs/test-plan.md` and
+`recall 1` worked with the new defaults on the same camera, with tracking off. Later that day T1 step 6 and T6 steps 13,
+14 and 16 ran: preset numbers match the web interface, the camera refused every recall while Presenter tracking was on,
+and turning tracking off, recalling, and turning it on again worked by hand with one person. Results are in `docs/test-plan.md` and
 `docs/ec20-visca-findings.md`. Everything else is tested without a network, against a fake camera and mock arrays. Not
-run yet: a recall with tracking on, T2, T3, T7, T8, the bridge on a real EC20, and any real array. The bench team in
+run yet: T2, T3, T7 with a second person or in Zone mode, T8, the bridge on a real EC20, and any real array. The bench team in
 `.claude/agents/` runs each test (see `CLAUDE.md`).
 
 The review polish pull requests merged on December 28, 2026. The maintainer waived the second review for them and for
@@ -89,10 +93,10 @@ Start here, in order:
 2. Bench setup. Put the EC20, the Pearl Mini and a laptop on one network you control. Note the EC20 firmware
    version. Copy `.env.example` to `.env` and set `EC20_STEER_IP`. Never commit the address. Name the bench camera
    and the sandbox Edge team out loud in the session. Run `uv run ec20-steer doctor` first.
-3. T1 step 6, T2, and T6 step 13, in `docs/test-plan.md`. Results go there and in
+3. T2, in `docs/test-plan.md`. Results go there and in
    `docs/ec20-visca-findings.md`, with the date and the firmware version and no addresses or room names.
-4. T6 steps 14 to 16, then T7, all 13 steps. Steps 10 and 11 decide whether a recall is enough to correct
-   tracking, and step 13 decides whether the bridge can tell that the camera has drifted.
+4. T6 step 15, then T7. A plain recall is refused in Presenter mode, so step 12, with a second person, decides whether
+   switching tracking around the recall corrects it, and step 13 decides whether the bridge can tell that the camera has drifted.
 5. T8. Steps 1 to 5 are part of gate 1. Steps 11 and 12 show whether tracking can be switched from software, and
    steps 13 to 15 answer the same tracking questions over REST.
 6. T3 with the Pearl Mini as the source check.
@@ -103,7 +107,8 @@ Start here, in order:
    talker position commands. Still needed: time on a real MXA array, or a capture from one, before the first site
    visit. An ATND1061 needs no bridge. If one arrives, run the checklist in `docs/atnd1061-recipe.md`.
 9. Still blocked on outside input: the Nureva sign-in details and real NOTIFY lines for the Yamaha parser. Ask
-   Epiphan engineering whether the REST spec is final, and what the EC20 does with a recall while tracking is on.
+   Epiphan engineering whether the REST spec is final, whether the EC20 is meant to refuse a recall while tracking
+   is on, how to switch tracking around a recall, and why the preset previews are missing or wrong.
 
 Before starting, read `AGENTS.md`. The short version: only the bench EC20 moves, every EC20 fact is cited from
 kb.epiphan.com, and no customer names or camera addresses go in the repo.

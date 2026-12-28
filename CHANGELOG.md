@@ -25,6 +25,8 @@ says what was tested and how.
 - The mock arrays no longer print a traceback when a client quits without closing the connection.
 
 ### Tested
+- On one bench EC20 on December 28, 2026: presets 1 to 4 have the same numbers over VISCA and in the web interface, and the
+  camera refuses a recall while its Presenter tracking is on.
 - Unit tests with no network. The REST client runs against a fake camera that issues a real Digest challenge.
 
 ### Changed

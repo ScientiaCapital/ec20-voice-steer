@@ -25,7 +25,7 @@ Each reviewer fills in their own copy. Don't write a site, a customer or a perso
 - [ ] The page ids you spot-checked say what the docs say they say
 - [ ] The REST material matches what engineering considers the spec of record. Engineering has said whether the spec is final, and whether it may be cited and used as it is
 - [ ] Third-party array statements cite the maker's published documents ([protocol notes](protocol-notes/))
-- [ ] Every doc says plainly what ran on the one bench EC20, that tracking was off, and that nothing has run against a real array
+- [ ] Every doc says plainly what ran on the one bench EC20, what it did with tracking on and off, and that nothing has run against a real array
 
 ## CI green
 
