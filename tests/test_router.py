@@ -13,6 +13,8 @@ class FakeCam:
 
     async def recall(self, preset: int) -> Reply:
         self.recalled.append(preset)
+        if self.kind is ReplyKind.ERROR:
+            return Reply(self.kind, bytes.fromhex("906041ff"), framed=False)
         return Reply(self.kind, None if self.kind is ReplyKind.TIMEOUT else b"")
 
 
@@ -124,3 +126,15 @@ async def test_back_and_forth_then_quiet_stays_on_first_talker(clock: Clock) -> 
     clock.t += 10
     assert cam.recalled == [1]
     assert router.current == 1
+
+
+async def test_a_refused_recall_is_not_ok_and_the_zone_can_ask_again(clock: Clock) -> None:
+    cam = FakeCam(ReplyKind.ERROR)
+    router, _, lines = make(clock, cam)
+    assert await router.event(1) is Outcome.REFUSED
+    assert "reply=refused (906041ff)" in lines[0]
+    assert await router.event(1) is Outcome.DEBOUNCED
+    clock.t += 5
+    cam.kind = ReplyKind.ACK
+    assert await router.event(1) is Outcome.RECALLED
+    assert cam.recalled == [1, 1]

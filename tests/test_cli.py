@@ -50,6 +50,19 @@ def test_recall_exit_code_follows_reply(
     assert ("ACK" if code == 0 else "timeout") in capsys.readouterr().out
 
 
+def test_a_refused_recall_exits_1_and_says_what_to_check(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    async def fake_open(ip: str, port: int, timeout_s: float, framing: Framing) -> ViscaIP:
+        return fake_camera([bytes.fromhex("906041ff")], framing=framing)[0]
+
+    monkeypatch.setattr(ViscaIP, "open", staticmethod(fake_open))
+    assert cli.main(["--ip", "192.0.2.10", "recall", "2"]) == 1
+    out = capsys.readouterr().out
+    assert "ERROR 906041ff" in out
+    assert "refused the recall" in out
+
+
 opened_framing: list[tuple[Framing, int]] = []
 
 

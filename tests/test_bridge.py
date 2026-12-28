@@ -41,7 +41,8 @@ class FakeCam:
 
     async def recall(self, preset: int) -> Reply:
         self.recalled.append(preset)
-        return Reply(self.kind, None)
+        raw = bytes.fromhex("906041ff") if self.kind is ReplyKind.ERROR else None
+        return Reply(self.kind, raw, framed=False)
 
 
 async def play(name: str, cam: FakeCam | None = None) -> tuple[Steerer, list[str]]:
@@ -99,6 +100,11 @@ async def test_a_timeout_is_reported_and_the_run_goes_on() -> None:
     _, lines = await play("walk", cam)
     assert cam.recalled == [1, 2]
     assert all(line.endswith("reply=timeout") for line in lines)
+
+
+async def test_a_refused_recall_is_not_reported_as_ok() -> None:
+    _, lines = await play("walk", FakeCam(ReplyKind.ERROR))
+    assert all(line.endswith("reply=refused (906041ff)") for line in lines)
 
 
 async def test_decisions_are_appended_to_the_log(tmp_path: Path) -> None:

@@ -49,6 +49,7 @@ class Outcome(StrEnum):
     UNMAPPED = "no preset mapped"
     ALREADY_THERE = "already on that preset"
     DEBOUNCED = "debounced"
+    REFUSED = "refused by the camera"
 
 
 class Router:
@@ -80,13 +81,15 @@ class Router:
         started = self.clock()
         reply = await self.cam.recall(preset)
         elapsed_ms = (self.clock() - started) * 1000
-        self.current, self.last_recall = preset, now
-        status = "timeout" if reply.kind is ReplyKind.TIMEOUT else "ok"
-        line = f"{time.strftime('%H:%M:%S')} zone={zone} preset={preset} reply={status} {elapsed_ms:.0f}ms"
+        refused = reply.kind is ReplyKind.ERROR
+        self.last_recall = now
+        if not refused:  # a refused recall moved nothing, so the same zone may ask for it again
+            self.current = preset
+        line = f"{time.strftime('%H:%M:%S')} zone={zone} preset={preset} reply={reply.status} {elapsed_ms:.0f}ms"
         self.echo(line)
         if self.log_path is not None:
             await asyncio.to_thread(append_line, self.log_path, line)
-        return Outcome.RECALLED
+        return Outcome.REFUSED if refused else Outcome.RECALLED
 
 
 def append_line(path: Path, line: str) -> None:
