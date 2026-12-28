@@ -37,6 +37,8 @@ says what was tested and how.
 - Unit tests with no network. The REST client runs against a fake camera that issues a real Digest challenge.
 
 ### Changed
+- The macOS tests run nightly in their own workflow, not on every push. A macOS job that waited too long for a runner was
+  cancelled, which marked main as failing when no test had failed.
 - `ec20-steer` sends VISCA with no header to UDP 1259 by default, the form one bench EC20 (firmware 3.6.44) answered on
   December 27, 2026. `--header` sends the VISCA over IP header to UDP 52381, the old default. Delete
   `EC20_STEER_PORT=52381` from an existing `.env`, because it overrides the new default.

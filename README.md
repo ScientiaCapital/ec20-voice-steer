@@ -69,7 +69,7 @@ What's verified, what's a bench test, and what's still unknown is in [docs/ARCHI
 
 ## Quick start
 
-Requirements: Python 3.12 or newer and [uv](https://docs.astral.sh/uv/). CI runs on macOS and Linux. Windows isn't tested, and `route` reads keys with `termios`, which Windows doesn't have.
+Requirements: Python 3.12 or newer and [uv](https://docs.astral.sh/uv/). CI runs on Linux for every pull request, and on macOS nightly. Windows isn't tested, and `route` reads keys with `termios`, which Windows doesn't have.
 
 Start with nothing on the bench. These commands contact no camera and no array:
 
@@ -285,7 +285,7 @@ Bench runs can name rooms, people, and camera addresses. None of that belongs in
 
 ## Development
 
-Python 3.12, uv, ruff, and pytest. Work on a branch and open a pull request with the commands you ran and their output. Commit messages follow Conventional Commits. CI runs lint, tests on Linux and macOS, the hook and permission tests, the [review brief](docs/review-brief.md)'s checklist, and a gitleaks scan of the full history. Main needs a second reviewer.
+Python 3.12, uv, ruff, and pytest. Work on a branch and open a pull request with the commands you ran and their output. Commit messages follow Conventional Commits. CI runs lint, tests on Linux (and on macOS nightly), the hook and permission tests, the [review brief](docs/review-brief.md)'s checklist, and a gitleaks scan of the full history. Main needs a second reviewer.
 
 To rebuild the README art after a change, run `python3 scripts/build_readme_art.py`.
 
