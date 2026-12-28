@@ -18,6 +18,8 @@ uv sync --group dev
 uv run pytest -q                       # unit tests, no network
 bash tests/hook-test.sh                # Edge write guard, redaction, secrets hook, permission rules
 uv run ruff check . && uv run ruff format --check .
+uv run mypy                            # strict, on src/
+uv run pytest -q --cov                 # the same tests with a coverage report
 uv run ec20-steer --help
 ```
 

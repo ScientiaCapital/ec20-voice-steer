@@ -376,3 +376,55 @@ def test_doctor_reports_a_refused_rest_login_without_the_password(
 def test_doctor_dry_run_contacts_nothing(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     monkeypatch.setattr(cli.ViscaIP, "open", staticmethod(lambda *a, **k: pytest.fail("contacted a camera")))
     assert cli.main(["--dry-run", "doctor"]) == 0
+
+
+async def test_doctor_names_a_refused_array_connection_without_its_address(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    server, port, _ = await listening_array()
+    server.close()
+    await server.wait_closed()
+    monkeypatch.setenv("EC20_STEER_SOURCE_HOST", "127.0.0.1")
+    monkeypatch.setenv("EC20_STEER_SOURCE_PORT", str(port))
+    use_visca(monkeypatch)
+    code = await asyncio.to_thread(cli.main, ["--ip", FAKE_IP, "doctor"])
+    out = capsys.readouterr().out
+    assert code == 1
+    assert f"FAIL  array on TCP {port}: connection refused" in out
+    assert "127.0.0.1" not in out and FAKE_IP not in out
+
+
+def test_doctor_reports_a_camera_socket_that_cannot_open_without_the_address(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    async def no_route(*args: object, **kwargs: object) -> object:
+        raise OSError(65, f"No route to host ('{FAKE_IP}', 1259)")
+
+    monkeypatch.setattr(cli.ViscaIP, "open", staticmethod(no_route))
+    assert cli.main(["--ip", FAKE_IP, "doctor"]) == 1
+    out = capsys.readouterr().out
+    assert "FAIL  camera answers headerless VISCA on UDP 1259: can't send from this machine" in out
+    assert FAKE_IP not in out
+
+
+def test_a_socket_error_exits_1_with_no_traceback_and_no_address(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    async def no_route(*args: object, **kwargs: object) -> object:
+        raise OSError(65, f"No route to host ('{FAKE_IP}', 1259)")
+
+    monkeypatch.setattr(cli.ViscaIP, "open", staticmethod(no_route))
+    assert cli.main(["--ip", FAKE_IP, "version"]) == 1
+    captured = capsys.readouterr()
+    assert "version: the network or a file failed" in captured.err
+    assert FAKE_IP not in captured.err + captured.out
+
+
+async def test_an_ipv6_camera_address_is_bracketed_in_the_url() -> None:
+    camera = FakeCamera({("GET", "/api/v1/ai/param"): (200, {"enable": "off"})})
+    rest = Ec20Rest.open("fd00::5", USER, PASSWORD, 1.0, transport=httpx.MockTransport(camera))
+    try:
+        assert await rest.get_ai_param() == {"enable": "off"}
+    finally:
+        await rest.close()
+    assert camera.requests[-1].url.host == "fd00::5"

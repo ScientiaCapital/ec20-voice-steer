@@ -15,6 +15,7 @@ done.
 
 import argparse
 import asyncio
+import errno
 import sys
 import time
 from collections.abc import Sequence
@@ -34,8 +35,20 @@ from ec20_voice_steer.scenarios import SCENARIOS
 from ec20_voice_steer.settings import SOURCE, Settings, SettingsError, TargetError, check_target, load_settings
 from ec20_voice_steer.sources import SourceError
 from ec20_voice_steer.sources.registry import make_source
+from ec20_voice_steer.sources.shure import PORT as SHURE_PORT
 from ec20_voice_steer.steer import Steerer, describe, run_bridge
 from ec20_voice_steer.visca import MAX_PRESET, PORT, Framing, ReplyKind, ViscaIP, parse_pan_tilt, probe_tcp
+
+
+def _why(exc: OSError) -> str:
+    """Why a connection failed, in words that never carry an address. `str(exc)` can't be printed: asyncio puts
+    the peer's address and port in it."""
+    if isinstance(exc, TimeoutError):
+        return "no answer before the timeout"
+    if isinstance(exc, ConnectionRefusedError):
+        return "connection refused"
+    code = errno.errorcode.get(exc.errno, "") if exc.errno is not None else ""
+    return f"{type(exc).__name__} {code}".strip()
 
 
 def _preset(value: str) -> int:
@@ -328,11 +341,10 @@ async def _rest(ip: str, args: argparse.Namespace, timeout_s: float) -> int:
             await (api.recall_preset if args.command == "rest-recall" else api.save_preset)(args.preset)
             print(f"{args.command} {args.preset}: HTTP 200  ({(time.monotonic() - started) * 1000:.0f} ms)")
             return 0
-        if args.action == "status":
-            if args.mode:
-                print("status only reads: --mode is ignored", file=sys.stderr)
-        elif args.action == "on" or args.action == "off" or args.mode:
+        if args.action != "status":
             await api.set_tracking(args.action == "on", args.mode)
+        elif args.mode:
+            print("status only reads: --mode is ignored", file=sys.stderr)
         for key, value in (await api.get_ai_param()).items():
             print(f"{key}: {value}")
         return 0
@@ -345,7 +357,8 @@ async def _rest(ip: str, args: argparse.Namespace, timeout_s: float) -> int:
 
 async def _doctor(ip: str, args: argparse.Namespace, settings: Settings, timeout_s: float) -> int:
     """A preflight for a site: every line says what was checked and what came back. It sends no command that changes
-    anything: the camera gets the VISCA version inquiry and, with a login set, a REST read of the tracking settings.
+    anything a person would see: the camera gets the VISCA version inquiry (after a sequence reset with
+    --header) and, with a login set, a REST read of the tracking settings.
     The array gets a TCP connection that is closed at once with nothing sent."""
     failed = 0
 
@@ -360,17 +373,21 @@ async def _doctor(ip: str, args: argparse.Namespace, settings: Settings, timeout
         f"camera address set, REST login {'set' if settings.user and settings.password else 'not set'}",
     )
     framing, port = _visca_target(args, settings)
-    cam = await ViscaIP.open(ip, port, timeout_s, framing)
-    try:
-        reply = await cam.inquiry_version()
-    finally:
-        cam.close()
-    answered = reply.kind is not ReplyKind.TIMEOUT
     how = "VISCA over IP" if framing is Framing.HEADER else "headerless VISCA"
-    hint = ""
-    if not answered and args.port is None and framing is Framing.RAW and port == Framing.HEADER.default_port:
-        hint = f". Port {port} is the VISCA over IP port: is EC20_STEER_PORT in .env left from an older version?"
-    line(answered, f"camera answers {how} on UDP {port}", f"{reply}{hint}")
+    check = f"camera answers {how} on UDP {port}"
+    try:
+        cam = await ViscaIP.open(ip, port, timeout_s, framing)
+        try:
+            reply = await cam.inquiry_version()
+        finally:
+            cam.close()
+        answered = reply.kind is not ReplyKind.TIMEOUT
+        hint = ""
+        if not answered and args.port is None and framing is Framing.RAW and port == Framing.HEADER.default_port:
+            hint = f". Port {port} is the VISCA over IP port: is EC20_STEER_PORT in .env left from an older version?"
+        line(answered, check, f"{reply}{hint}")
+    except OSError as exc:
+        line(False, check, f"can't send from this machine ({_why(exc)})")
     password = settings.password.get_secret_value() if settings.password else ""
     if settings.user and password:
         api = Ec20Rest.open(ip, settings.user, password, timeout_s)
@@ -384,14 +401,17 @@ async def _doctor(ip: str, args: argparse.Namespace, settings: Settings, timeout
     else:
         line(None, "camera REST sign-in", "no EC20_STEER_USER and EC20_STEER_PASSWORD")
     if settings.source_host:
-        source_port = settings.source_port or 2202
+        # doctor reads no bridge config, so with no port set it tries the Shure MXA command port.
+        source_port = settings.source_port or SHURE_PORT
         try:
             check_target(settings.source_host, args.allow_public, SOURCE, "this connects to")
             _, writer = await asyncio.wait_for(asyncio.open_connection(settings.source_host, source_port), timeout_s)
             writer.close()
             line(True, f"array accepts a TCP connection on {source_port}", "closed again, nothing sent")
-        except (OSError, TimeoutError, TargetError) as exc:
-            line(False, f"array on TCP {source_port}", str(exc) or type(exc).__name__)
+        except TargetError as exc:
+            line(False, f"array on TCP {source_port}", str(exc))
+        except OSError as exc:
+            line(False, f"array on TCP {source_port}", _why(exc))
     else:
         line(None, "array", "EC20_STEER_SOURCE_HOST not set")
     print("all checks passed" if not failed else f"{failed} check(s) failed")
@@ -460,6 +480,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     except (SettingsError, ConfigError, SourceError, TargetError, CalibrateError, CaptureError) as exc:
         print(exc, file=sys.stderr)
         return 2
+    except OSError as exc:
+        # A socket that can't be opened or a log that can't be written. Never `str(exc)`: it can carry an address.
+        print(f"{args.command}: the network or a file failed ({_why(exc)})", file=sys.stderr)
+        return 1
     except KeyboardInterrupt:
         return 130
 

@@ -53,8 +53,9 @@ class Ec20Rest:
         timeout_s: float,
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> "Ec20Rest":
+        host = f"[{ip}]" if ":" in ip else ip  # an IPv6 address needs brackets in a URL
         client = httpx.AsyncClient(
-            base_url=f"http://{ip}{BASE_PATH}",
+            base_url=f"http://{host}{BASE_PATH}",
             auth=httpx.DigestAuth(user, password),
             timeout=timeout_s,
             transport=transport,

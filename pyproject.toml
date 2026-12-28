@@ -41,7 +41,7 @@ requires = ["uv_build>=0.9.26,<0.15.0"]
 build-backend = "uv_build"
 
 [dependency-groups]
-dev = ["pytest>=8", "pytest-asyncio>=0.24", "ruff>=0.8"]
+dev = ["mypy>=1.13", "pytest>=8", "pytest-asyncio>=0.24", "pytest-cov>=6", "ruff>=0.8", "types-pyyaml>=6"]
 
 [tool.ruff]
 line-length = 120
@@ -52,6 +52,19 @@ select = ["E", "F", "I", "UP", "B", "SIM", "ASYNC"]
 
 [tool.ruff.lint.per-file-ignores]
 "scripts/build_readme_art.py" = ["E501"]  # inline SVG templates
+
+[tool.mypy]
+strict = true
+files = ["src"]
+
+[[tool.mypy.overrides]]
+# The optional `mic` extra. CI doesn't install it, and `route --mic` imports it only when asked.
+module = ["numpy", "numpy.*", "sounddevice"]
+ignore_missing_imports = true
+
+[tool.coverage.run]
+source = ["ec20_voice_steer"]
+branch = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

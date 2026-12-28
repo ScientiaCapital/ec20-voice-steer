@@ -27,6 +27,8 @@ jobs:
         run: uv run --frozen ruff check .
       - name: ruff format
         run: uv run --frozen ruff format --check .
+      - name: mypy (strict)
+        run: uv run --frozen mypy
       - name: shellcheck
         run: shellcheck .claude/hooks/*.sh tests/hook-test.sh scripts/*.sh
       - name: JSON is valid
@@ -48,7 +50,8 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: uv sync --frozen --group dev
-      - run: uv run --frozen python -m pytest -q
+      - name: pytest with a coverage report
+        run: uv run --frozen python -m pytest -q --cov --cov-report=term-missing:skip-covered
 
   hooks:
     # Its own job so a guard or redaction regression is visible at a glance on every PR.

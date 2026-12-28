@@ -36,6 +36,9 @@ says what was tested and how.
 - `doctor` checks the framing in use and prints it with the port.
 - `listen` labels a match `same bytes as ec20-steer --header`.
 - SECURITY.md names an Epiphan address as the contact.
+- `ec20-steer doctor` no longer prints the array's address when its connection fails, and a socket that can't be
+  opened ends with one line and exit code 1, not a traceback.
+- CI runs mypy in strict mode on the package and prints a coverage report with the tests.
 
 ## Position bridge (December 2026)
 
