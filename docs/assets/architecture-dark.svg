@@ -1,12 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="880" height="330" viewBox="0 0 880 330" role="img" aria-label="A ceiling microphone array, or a laptop standing in for it, sends a VISCA over IP preset recall to the EC20 on UDP 52381. Pearl Mini records the EC20 over NDI or RTSP and Epiphan Edge shares the clip. A bench test also sends Dante audio from the array into the EC20 and on to Pearl Nano over RTSP or SRT." font-family="Söhne,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="330" viewBox="0 0 880 330" role="img" aria-label="A ceiling microphone array, or a laptop standing in for it, sends a VISCA preset recall to the EC20 over UDP. Pearl Mini records the EC20 over NDI or RTSP and Epiphan Edge shares the clip. A bench test also sends Dante audio from the array into the EC20 and on to Pearl Nano over RTSP or SRT." font-family="Söhne,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
   <defs><marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#d7daf9"/></marker></defs>
   <rect width="880" height="330" rx="16" fill="#0d231f"/>
   <rect x="20" y="60" width="190" height="60" rx="8" fill="#0c3d34" stroke="#316472"/>
   <text x="115.0" y="84.0" text-anchor="middle" dominant-baseline="middle" font-size="14" font-weight="600" fill="#ffffff">Ceiling mic array</text>
   <text x="115.0" y="103.0" text-anchor="middle" dominant-baseline="middle" font-size="12" fill="#cfd3dc">or the laptop stand-in</text>
   <path d="M210 90 L328 90" stroke="#d7daf9" stroke-width="2" fill="none" marker-end="url(#head)"/>
-  <text x="269.0" y="81" text-anchor="middle" font-size="11" fill="#cfd3dc">VISCA over IP</text>
-  <text x="269" y="110" text-anchor="middle" font-size="11" fill="#cfd3dc">UDP 52381</text>
+  <text x="269.0" y="81" text-anchor="middle" font-size="11" fill="#cfd3dc">VISCA over UDP</text>
+  <text x="269" y="110" text-anchor="middle" font-size="11" fill="#cfd3dc">preset recall</text>
   <rect x="330" y="60" width="160" height="60" rx="8" fill="#0c3d34" stroke="#316472"/>
   <text x="410.0" y="84.0" text-anchor="middle" dominant-baseline="middle" font-size="14" font-weight="600" fill="#ffffff">EC20</text>
   <text x="410.0" y="103.0" text-anchor="middle" dominant-baseline="middle" font-size="12" fill="#cfd3dc">recalls the zone preset</text>

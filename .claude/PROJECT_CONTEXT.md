@@ -14,14 +14,15 @@ drawing. This repo tests whether the EC20's existing VISCA preset path is enough
 - Private repository. This is the clean copy made on December 27, 2026 from a squashed snapshot, for sharing with
   a test site. Share it by inviting people to it, never by making it public.
 - A laptop plays the array (keys, or a crude mic level trigger) until a real array is on the bench. It sends the
-  same bytes the array would, so a pass on the bench carries over.
+  standard preset recall with no header to UDP 1259. An array that sends VISCA over IP to 52381 needs its own test (T4).
 - Debounce drops a zone change that arrives too soon after the last recall. It doesn't defer it. The test plan's
   back and forth rows decide whether that's good enough.
 - `hold_s` is read from the zone file and not used yet.
 - Preset numbers are limited to 0 to 254, because 0xFF ends a VISCA message.
 
 ## Verified facts (kb.epiphan.com, checked 2026-11-05)
-- The EC20 takes Sony VISCA on port 52381, and that port can't be changed (ec20/ec20-network-settings).
+- The EC20 docs list Sony VISCA on port 52381, a port that can't be changed (ec20/ec20-network-settings). The bench
+  EC20 gave no reply there over UDP.
 - Network control: REST API, VISCA over IP, NDI, ONVIF, and the browser interface (ec20/ec20-technical-specifications).
 - Presets max is 255 (ec20/ec20-technical-specifications). The web interface shows saved presets out of a maximum,
   for example "Total 3 / 50" (ec20/ec20-web-interface-overview). The Q-SYS plugin exposes presets 0 to 11
@@ -36,15 +37,22 @@ drawing. This repo tests whether the EC20's existing VISCA preset path is enough
   (pearl-nano/pearl-nano-av-inputs, pearl-nano/pearl-nano-tech-specs).
 
 ## Open questions
-- Does the EC20 send a VISCA completion or only an ACK? (T1)
+- Why did UDP 52381 give no reply from the bench EC20? A question for Epiphan engineering. An array that can only
+  send VISCA over IP to that port depends on the answer. (T1 step 1, T6 steps 1 and 2)
+- Is headerless VISCA on UDP 1259 and TCP 5678 the intended third-party interface? (T6 steps 2, 3, and 19)
+- Is an ACK with no completion the designed reply for a preset that isn't saved? (T6 steps 6 and 10 to 12)
+- Why does a preset saved over VISCA have no preview in the web interface? (T1 steps 2 and 3)
 - When auto tracking is on, does a VISCA preset recall win or does tracking take over? (T1 step 6)
 - Is the debounce-drop behavior acceptable for two talkers trading short lines? (T2 back and forth rows)
 - Is Dante audio embedded in the EC20's HDMI and SDI outputs, or only in its network streams? (T5 step 4)
 - What does the array send exactly, and does its own hold or dwell setting replace the router's debounce? (T4)
 
-## Where to pick up (December 19, 2026)
+## Where to pick up (December 27, 2026)
 State: the position bridge and its follow-ups are all on main . Everything is tested without a
-network, against mock arrays. Nothing has run against a real EC20 or a real array. The bench needs a Pearl Mini and
+network, against mock arrays. On December 27, 2026, T1 steps 1 to 5 and T6 steps 1 to 12 and 19 ran on one bench
+EC20, firmware 3.6.44 as shown on its Device Info page. Not run yet: tracking, T2, T3, T7, T8, and any real array.
+`ec20-steer` now defaults to what that camera answered: no header, UDP 1259, and up to 5 seconds for a completion.
+`--header` is the old form. On December 28, 2026, `version`, `doctor`, `recall 2` and `recall 1` worked with the new defaults on the same camera. Results are in `docs/test-plan.md` and `docs/ec20-visca-findings.md`. The bench needs a Pearl Mini and
 an EC20 on one network you control, and the bench team in `.claude/agents/` runs each test (see `CLAUDE.md`).
 
 What a lecture room asked for is a correction, not a replacement: when the camera's own tracking ends up on the
@@ -62,7 +70,7 @@ Start here, in order:
 1. Bench setup. Put the EC20, the Pearl Mini and a laptop on one network you control. Note the EC20 firmware
    version. Copy `.env.example` to `.env` and set `EC20_STEER_IP`. Never commit the address. Name the bench camera
    and the sandbox Edge team out loud in the session.
-2. T1 and T2, then T6 steps 1 to 13, in `docs/test-plan.md`. Results go there and in
+2. T1 step 6, T2, and T6 step 13, in `docs/test-plan.md`. Results go there and in
    `docs/ec20-visca-findings.md`, with no addresses or room names.
 3. T3 with the Pearl Mini as the source check.
 4. T7, all 13 steps. Steps 10 and 11 decide whether a recall is enough to correct tracking, and step 13 decides

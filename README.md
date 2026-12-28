@@ -29,20 +29,22 @@ Put an Epiphan EC20 back on the presenter from a ceiling microphone array's talk
 
 A lecture room asked for a correction, not a replacement. When a camera's own tracking ends up on the wrong person, something has to put it back on the presenter without a human. A ceiling microphone array already knows where the person talking is. `ec20-steer run` reads those talker positions, decides which saved preset fits, and recalls that preset on the EC20. The bridge is this program on a small computer, so the room needs no tracking processor.
 
-The recall is a VISCA over IP message. The EC20 takes Sony VISCA on port 52381, a port that can't be changed ([EC20 network settings](https://kb.epiphan.com/ec20/ec20-network-settings)). That page doesn't name the transport. `ec20-steer` uses UDP, and the first bench test checks it. Some arrays, such as the Audio-Technica ATND1061, can send that recall themselves and need no bridge ([recipe](docs/atnd1061-recipe.md)).
+The recall is a VISCA message. The EC20 docs list Sony VISCA on port 52381, a port that can't be changed ([EC20 network settings](https://kb.epiphan.com/ec20/ec20-network-settings)). That page doesn't name the transport. On December 27, 2026, one bench EC20 on firmware 3.6.44 gave no reply on UDP 52381, with or without the VISCA over IP header. It did answer VISCA with no header on UDP 1259, and preset save and recall worked there, so `ec20-steer` uses that form by default. The evidence is in the [findings](docs/ec20-visca-findings.md).
 
-This is a proof of concept. Everything is tested without hardware, against a fake camera and mock arrays. Nothing has run against a real EC20 or a real array yet. One open question decides whether the design works: does a recall hold while the camera's own tracking is on? That's T7 in the [test plan](docs/test-plan.md). The [review brief](docs/review-brief.md) says what is shown, what isn't, and how to check it in about 15 minutes.
+Some arrays, such as the Audio-Technica ATND1061, can send a recall themselves and need no bridge ([recipe](docs/atnd1061-recipe.md)). The ATND1061 sends VISCA over IP to port 52381, so that path depends on why the port gave no reply. That's an open question for Epiphan engineering.
+
+This is a proof of concept. Preset save and recall ran on one bench EC20 with its tracking off. Everything else is tested without hardware, against a fake camera and mock arrays, and nothing has run against a real array yet. One open question decides whether the design works: does a recall hold while the camera's own tracking is on? That's T7 in the [test plan](docs/test-plan.md). The [review brief](docs/review-brief.md) says what is shown, what isn't, and how to check it in about 15 minutes.
 
 ## What it tests
 
 | Test | Question | State |
 |---|---|---|
-| T1 | Does the EC20 accept a VISCA over IP preset recall from any sender on the network? | Built, not yet run on a real EC20 |
+| T1 | Does the EC20 accept a VISCA preset recall from a third-party sender on the network? | Steps 1 to 5 run on one bench EC20. It did with no header on UDP 1259, and gave no reply on UDP 52381. Step 6, with tracking on, not yet run |
 | T2 | Does zone to preset routing work, including two talkers going back and forth? | Built with a laptop standing in for the array |
 | T3 | Does Pearl Mini record the shot changes, and can Epiphan Edge share the clip? | Bench test, no code needed |
 | T4 | Does a real ceiling array do the same thing? | Waiting on an array |
 | T5 | Can the EC20 bring the array's Dante audio to a Pearl Nano, which has no Dante input? | Bench test |
-| T6 | What does the EC20 do with each VISCA message: with and without the header, across the preset range, and while tracking is on? | Built, not yet run on a real EC20 |
+| T6 | What does the EC20 do with each VISCA message: with and without the header, across the preset range, and while tracking is on? | Steps 1 to 12 and 19 run on one bench EC20. Tracking not yet run |
 | T7 | Can the EC20's own Zone tracking hold the shot on the front of a room, alone or together with voice steering? | Bench test |
 | T8 | Does the EC20's REST API switch tracking, read the camera's position, and recall presets like VISCA does? | Built, not yet run on a real EC20 |
 
@@ -53,11 +55,11 @@ Each row is written out in the [test plan](docs/test-plan.md), with a place for 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/architecture-dark.svg">
-    <img alt="A ceiling microphone array, or a laptop standing in for it, sends a VISCA over IP preset recall to the EC20 on UDP 52381. Pearl Mini records the EC20 over NDI or RTSP and Epiphan Edge shares the clip. A bench test also sends Dante audio from the array into the EC20 and on to Pearl Nano over RTSP or SRT." src="docs/assets/architecture-light.svg" width="880">
+    <img alt="A ceiling microphone array, or a laptop standing in for it, sends a VISCA preset recall to the EC20 over UDP. Pearl Mini records the EC20 over NDI or RTSP and Epiphan Edge shares the clip. A bench test also sends Dante audio from the array into the EC20 and on to Pearl Nano over RTSP or SRT." src="docs/assets/architecture-light.svg" width="880">
   </picture>
 </p>
 
-The diagram shows the camera side. An array that reports positions reaches the camera through the bridge in [Steering from talker position](#steering-from-talker-position). The laptop stand-in (`ec20-steer route`) sends a VISCA over IP preset recall the way `ec20-steer` builds it. Whether an array that sends VISCA itself sends the same bytes is T4 in the [test plan](docs/test-plan.md). Pearl Mini takes the EC20 in as a network source and records, and Epiphan Edge gives remote access to that recording. Neither step needs code.
+The diagram shows the camera side. An array that reports positions reaches the camera through the bridge in [Steering from talker position](#steering-from-talker-position). The laptop stand-in (`ec20-steer route`) sends the standard Sony preset recall with no header, to UDP 1259. An array such as the ATND1061 sends its recall as VISCA over IP to port 52381 instead ([recipe](docs/atnd1061-recipe.md), from Audio-Technica's manual), so a pass with the laptop doesn't carry over to that array by itself. T4 in the [test plan](docs/test-plan.md) tests a real one. Pearl Mini takes the EC20 in as a network source and records, and Epiphan Edge gives remote access to that recording. Neither step needs code.
 
 The EC20 also takes Dante audio in, two channels (one stereo pair), and has no Dante output ([EC20 feature list](https://kb.epiphan.com/ec20/ec20-feature-list)). Pearl Nano takes one RTSP or SRT source at a time, with audio embedded. T5 tests whether one array can both steer the camera and feed the room audio through it to a Pearl Nano, with no Dante adapter in the rack.
 
@@ -83,13 +85,15 @@ The rest of this section needs a bench EC20 on the same network as your laptop. 
 ```bash
 cp .env.example .env               # set EC20_STEER_IP to the bench EC20
 uv run ec20-steer doctor           # read-only preflight: camera, REST login, array port
-uv run ec20-steer version          # a safe first check: ACK or a timeout
+uv run ec20-steer version          # a safe first check: a completion or a timeout
 uv run ec20-steer save 1           # save the current position as preset 1
 # move the camera in the EC20 web interface, then
 uv run ec20-steer save 2
 uv run ec20-steer recall 1         # the camera should move back
 uv run ec20-steer route            # keys 1 to 9 are zones, 0 is wide, q quits
 ```
+
+`ec20-steer` sends VISCA with no header to UDP 1259. `--header` sends it with the VISCA over IP header to UDP 52381, and `--port N` picks another port. After an ACK, a single command waits up to 5 seconds for the completion (`EC20_STEER_COMPLETION_S`, or `--timeout` if that is longer) and says so when none comes. On the bench, a recall of a preset that wasn't saved got an ACK and no completion. If your `.env` comes from an older copy of `.env.example`, delete its `EC20_STEER_PORT=52381` line, because it overrides the new default.
 
 `save` overwrites a preset on the camera. `route --mic` uses a crude laptop mic level trigger instead of keys, and needs `uv sync --extra mic`. Zones and the debounce are in `src/ec20_voice_steer/zones.default.json`, and `route --config` takes your own file.
 
@@ -109,9 +113,9 @@ To see what a ceiling array sends before it ever reaches the camera, run the lap
 uv run ec20-steer listen           # decode each VISCA packet on UDP 52381, answer like a camera
 ```
 
-Point the array's camera control target at the laptop. Each packet is printed and decoded, flagged when it has no VISCA over IP header, an unrecognized message, or a sequence jump, and compared byte for byte with what `ec20-steer` sends. The listener answers only requests it recognizes, and each line says what it sent back. `listen --no-reply` decodes without answering, and `listen --port N` picks another port. `listen` reads nothing from `.env` and sends nothing to a camera. By default it binds 127.0.0.1, so only this machine can reach it. To hear an array, pass `listen --bind` with the laptop's bench network address (or `0.0.0.0` for every interface). It then answers any sender that can reach that address, so run it on the bench network, from the repo root so `docs/run.log` stays gitignored.
+Point the array's camera control target at the laptop. Each packet is printed and decoded, flagged when it has no VISCA over IP header, an unrecognized message, or a sequence jump, and compared byte for byte with what `ec20-steer --header` sends. The listener plays the documented port, so it answers VISCA over IP only. It decodes a packet with no header and doesn't answer it. The listener answers only requests it recognizes, and each line says what it sent back. `listen --no-reply` decodes without answering, and `listen --port N` picks another port. `listen` reads nothing from `.env` and sends nothing to a camera. By default it binds 127.0.0.1, so only this machine can reach it. To hear an array, pass `listen --bind` with the laptop's bench network address (or `0.0.0.0` for every interface). It then answers any sender that can reach that address, so run it on the bench network, from the repo root so `docs/run.log` stays gitignored.
 
-The camera address must be one IP address, not a host name. Multicast, broadcast and unspecified addresses are refused. A public (non-private) address is refused unless you pass `--allow-public`. Each reply is matched to its request by sequence number, and a reply with another number is dropped.
+The camera address must be one IP address, not a host name. Multicast, broadcast and unspecified addresses are refused. A public (non-private) address is refused unless you pass `--allow-public`. With `--header`, each reply is matched to its request by sequence number, and a reply with another number is dropped. Without the header there is no sequence number. The program then drops replies that were already waiting and any completion that comes before the ACK, but an ACK or an error that arrives after its command timed out can be taken for the reply to the next one.
 
 To work on the code without a camera:
 
@@ -123,7 +127,7 @@ uv run ruff check . && uv run ruff format --check .
 
 | Path | What it is |
 |---|---|
-| `src/ec20_voice_steer/` | The package: the VISCA over IP and REST clients, the position bridge with its array sources and mock arrays, the zone router, settings, and the `ec20-steer` command. [AGENTS.md](AGENTS.md) maps each file |
+| `src/ec20_voice_steer/` | The package: the VISCA and REST clients, the position bridge with its array sources and mock arrays, the zone router, settings, and the `ec20-steer` command. [AGENTS.md](AGENTS.md) maps each file |
 | `config.example.yaml` | An example bridge config that runs with nothing on the bench |
 | `docs/test-plan.md` | The bench tests and the open questions |
 | `docs/ARCHITECTURE.md` | What is verified, what is a bench test, and what is unknown |
@@ -146,7 +150,7 @@ Some arrays can't send a camera command themselves, but they do report where the
 
 ```text
 ceiling array   ->   position source   ->   decision engine   ->   steerer   ->   EC20
-or a mock array      one event shape        regions, dwell,        or a dry       VISCA over IP
+or a mock array      one event shape        regions, dwell,        or a dry       VISCA
                      for every array        hysteresis, silence    run            preset recall
 ```
 
@@ -271,7 +275,7 @@ To rebuild the README art after a change, run `python3 scripts/build_readme_art.
 
 ## Status
 
-Proof of concept. Built: the VISCA over IP client, the REST client, the `doctor` preflight, the zone router with its debounce, the key and mic stand-ins, the fake EC20 listener, the position bridge with its decision engine, and the array adapters listed above with their mock arrays, all tested without a network. Not yet done: any run against a real EC20 or a real array. The Nureva adapter can't sign in yet, and the Yamaha adapter has no parser yet. The bridge recalls a preset when the talker changes region. It doesn't yet notice a camera that has drifted while the talker stays put. Next steps: T1, T2, T6, T7, and T8 on a bench EC20, then an array.
+Proof of concept. Built: the VISCA client, the REST client, the `doctor` preflight, the zone router with its debounce, the key and mic stand-ins, the fake EC20 listener, the position bridge with its decision engine, and the array adapters listed above with their mock arrays, all tested without a network. On December 27, 2026, the VISCA client ran against one bench EC20 (T1 steps 1 to 5, T6 steps 1 to 12 and 19). The defaults come from that run, and two preset recalls worked with them on December 28, 2026. Not yet done: a recall while tracking is on, the zone router or the bridge on a real EC20, the REST API, and any run against a real array. The Nureva adapter can't sign in yet, and the Yamaha adapter has no parser yet. The bridge recalls a preset when the talker changes region. It doesn't yet notice a camera that has drifted while the talker stays put. Next steps: T1 step 6, T2 with the back and forth rows, T6 step 13, T7, and T8 on a bench EC20, then an array.
 
 ## License
 
