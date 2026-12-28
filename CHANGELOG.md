@@ -9,6 +9,8 @@ says what was tested and how.
 ### Added
 - EC20 REST client and the `tracking`, `rest-position`, `rest-recall` and `rest-save` commands, with the camera
   login in `.env`. Written from Epiphan's EC20 REST API spec, and partly run on one bench EC20 (T8).
+- T9 in the test plan: a lecture acted out, with a layout, eight scripts, what to record, and the four setups to compare.
+  Nothing in it has run.
 - `--switch-tracking` for `recall` and `route`, and `camera.switch_tracking` for `run`: if the camera's tracking is on, turn
   it off for the recall and on again after it. Off by default, needs the REST login, and is tested against a fake camera.
   The command exits with 1 if tracking couldn't be turned on again.

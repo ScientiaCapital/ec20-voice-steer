@@ -238,6 +238,84 @@ Epiphan's published [EC20 REST API spec](https://epiphan-video.github.io/pearl_a
 | 16 | Tracking on, then `uv run ec20-steer recall N --switch-tracking`. Then the same with tracking off | With tracking on: the camera goes to the preset and tracking is on again afterward. With tracking off: the camera goes to the preset and tracking stays off | | Run `tracking status` after each |
 | 17 | Tracking on, then `uv run ec20-steer run` with `camera.switch_tracking: true`, `engine.go_home: false` and the `walk` scenario. Then again, pressing Ctrl-C during a recall | Each decision moves the camera, and tracking is on after each recall and after Ctrl-C | | Use a copy of `config.example.yaml`, with presets the maintainer named |
 
+## T9: A lecture, acted out
+
+T1 to T8 ask whether a command works. This test asks whether the whole thing holds up in a lecture: one person presents at the front, other people sit in the seats, and the camera has to stay on the presenter or come back to them. It can be run in two places. A small room with one or two people answers the camera questions. A real lecture room with a real array answers the rest, and nothing here has run in one.
+
+Record only numbers and plain descriptions: replies, position readings, counts and seconds. No pictures, no recordings, and nothing about who took part.
+
+### Layout
+
+A lecture room is mostly angles as seen from the camera, so a small room copies the angles and not the distances. The table shrinks a room with the lectern 10 m from the camera down to 4 m. The scaling is this project's own arithmetic, not a published standard: sideways distance = distance from the camera × tan(angle).
+
+| Spot | Distance from the camera | Distance to the side | Angle from the camera |
+|---|---|---|---|
+| Lectern | 4.0 m | 0 | 0° |
+| Board | 4.0 m | 1.0 m | 14° |
+| Front-row seat, nearest the middle | 2.8 m | 0.4 m | 8° |
+| Front-row seat, at the end | 2.8 m | 1.6 m | 30° |
+
+In a real room, use the room's own lectern, board and front row, and write the distances and the camera's height beside the results.
+
+A small room is not a lecture room. People appear larger to the camera than they would from the back of a hall, and a camera on a desk looks up where a mounted one looks down. Write the camera's height beside the results, so nobody reads a small-room result as a result for a hall.
+
+### Before the first script
+
+| What to write down | Where it comes from |
+|---|---|
+| Date and firmware version | `uv run ec20-steer version` |
+| Camera height, and the distance to the lectern | A tape measure |
+| Tracking mode, Tracking Start Position or Tracking Start Area, Target Retention Time, Figure Size | The tracking page of the web interface (kb: ec20/ec20-auto-tracking-in-the-web-interface) |
+| The preset for the lectern, the board, and the seats | The preset page. Recall each one and look, because a preview can be missing or old (see the open questions below) |
+| What plays the array | A real array, a replayed capture, a person sending each recall by hand, or a scripted scenario |
+
+In Presenter mode, set the Tracking Start Position to the lectern preset. The camera then returns there when it loses the person (kb: ec20/ec20-auto-tracking-in-the-web-interface).
+
+### Scripts
+
+Run each script three times or more, and write how many runs went each way. S1, S2 and S6 need one person. The others need two or more.
+
+| Script | What happens | What to watch for |
+|---|---|---|
+| S1 | The presenter talks at the lectern for 60 s. Anyone else sits still | The baseline. Does the camera stay on the presenter? |
+| S2 | The presenter walks to the board, talks there for 20 s, and walks back | Does the camera follow, lose them, or jump to a preset? |
+| S3 | Someone in the front row asks a question for 10 s, seated. The presenter answers for 20 s | Does the shot go to the seats and come back? |
+| S4 | The same as S3, with the person asking standing up | Does tracking take the person asking and keep them? |
+| S5 | Someone walks across in front of the presenter, who keeps talking | Does the camera leave with them? If it does, does it come back on its own? |
+| S6 | The presenter steps out of the shot for 15 s and comes back | Where does the camera wait, and does it pick the presenter up again? |
+| S7 | Two people stand at the lectern for 20 s, then one leaves | Which one does the camera keep? |
+| S8 | With the camera on the wrong person after S4 or S5, the presenter talks for 30 s, and the lectern preset is recalled | Does the correction hold, and who does tracking follow afterward? |
+
+### What to record for each run
+
+| Measure | How |
+|---|---|
+| Was the presenter in the shot the whole time? | Yes or no, from the person watching the camera's picture |
+| Seconds on the wrong person | A stopwatch, from the moment the camera leaves the presenter |
+| Seconds to get the presenter back | A stopwatch. Write "slight" if it took 10 s or less and "severe" if longer. These two words are this test's own labels |
+| Shot changes nobody wanted | A count |
+| Each reply from `ec20-steer` | Copied from the terminal, with the address left out |
+| Position readings | `uv run ec20-steer rest-position`, when the camera is right and when it is wrong |
+
+Times go in the Notes cells here and nowhere else in this repository.
+
+### The four setups
+
+Run the scripts once for each setup that the earlier tests allow.
+
+| Setup | Who moves the camera | Needs | S1 | S2 | S3 | S4 | S5 | S6 | S7 | S8 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Presenter tracking alone | The EC20 | Nothing | | | | | | | | |
+| Zone tracking alone | The EC20 | Zones set up (T7 step 1) | | | | | | | | |
+| Voice alone, tracking off | `ec20-steer` | A recall with tracking off (T6 step 16) | | | | | | | | |
+| Presenter tracking, corrected by voice | The EC20, with `ec20-steer` switching tracking around each recall | T8 steps 16 and 17 | | | | | | | | |
+
+### What this test can't show yet
+
+- With a person sending each recall by hand, the test shows what the camera does. It shows nothing about how well an array locates a talker, and nothing about the bridge's own decisions.
+- `ec20-steer run` sends a recall only when the talker changes region. If tracking leaves the presenter while the presenter keeps talking at the lectern, `run` sends nothing, so S5 doesn't correct itself today ([drift-check.md](drift-check.md)). In S8 the recall is sent by hand. Say so beside the result.
+- If S4 and S5 never get the camera onto the wrong person, write that down and stop. There is then nothing for S8 to correct.
+
 ## Open questions to log
 
 - Does a recall of a preset that isn't saved change zoom or focus? On December 27, 2026 the person at the bench watched and saw no change, and the pan and tilt reading stayed the same, but the VISCA reading has no zoom value. Check it next time with `rest-position`, which reads zoom (T8 step 3), or with a preview frame before and after (T6 steps 6 and 10 to 12).
