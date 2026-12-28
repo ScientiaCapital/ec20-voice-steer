@@ -9,7 +9,8 @@ ec20-voice-steer tests whether a ceiling microphone array can steer an Epiphan E
 preset recall when a talker speaks in a zone. A laptop plays the array until a real one is on the bench.
 Python 3.12, uv, ruff, pytest. Package in `src/ec20_voice_steer/`, command `ec20-steer`. Epiphan-owned, Apache 2.0,
 not an officially supported Epiphan product. Status: proof of concept. VISCA preset save and recall
-ran on one bench EC20 on December 27, 2026 (`docs/ec20-visca-findings.md`). No real array has been tested.
+ran on one bench EC20 on December 27, 2026, and the REST API switched its tracking on December 28
+(`docs/ec20-visca-findings.md`). No real array has been tested.
 
 ## Commands
 
