@@ -85,7 +85,7 @@ To run all of it in one go, use `bash scripts/review-checklist.sh`. CI runs the 
 
 | Gate | What has to be true | Who signs off | Who is told |
 |---|---|---|---|
-| 0. Before any outside share | Repository reviewed as above. CI green on main. Site tester guide read | Both reviewers | Both, with this brief |
+| 0. Before any outside share | Repository reviewed as above. CI green on main. Site tester guide read. The [gate 0 checklist](gate-0-checklist.md) is the list to tick | Both reviewers | Both, with this brief |
 | 1. Bench on Epiphan's own devices | T1, T2, T6 steps 1 to 13, T8 steps 1 to 5 and T7 run, with results and firmware versions in the docs | Maintainer. Reviewers read the summary | Both, a short note after each test group. Immediately if a camera misbehaves |
 | 2. Before a site visit | `ec20-steer doctor` passes on the bench. The mock-array scenarios and a replayed capture behave. The site's answers to the tester guide's questions are in. A written plan to put the camera and the array back as found | Both reviewers | Both, before any date is confirmed with the site |
 | 3. At the site | The camera and sandbox are named out loud first. [Site run sheet](site-run-sheet.md) followed. Every session recorded with `--capture` | Maintainer on site | Both, a debrief within one working day of each session |

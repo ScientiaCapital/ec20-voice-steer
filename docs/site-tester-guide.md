@@ -3,7 +3,8 @@
 For the AV person at a site that has agreed to try ec20-voice-steer in one room. It says what the program does, what
 it touches, what we need from you, and how to stop and put everything back.
 
-ec20-voice-steer is a proof of concept, not an Epiphan product, and it isn't supported like one. It reads talker
+ec20-voice-steer is a proof of concept, not an Epiphan product, and it isn't supported like one. This is a test. It
+comes with no support, and it doesn't mean the camera's firmware will change. It reads talker
 positions from a ceiling array and recalls a saved preset on an Epiphan EC20 when the talker moves to a new spot.
 So far it has only read simulated arrays, and its VISCA camera commands have been tried on one EC20 on our bench. We can't promise it works in your room, and finding out is the
 point of the test.
