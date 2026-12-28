@@ -106,6 +106,7 @@ The defaults have changed since that run (see T1). To repeat step 1 as it ran, u
 | 6 | `uv run ec20-steer recall N` on a preset that was never saved | Unknown. Note error, ACK, or silence, and whether the camera moves | `recall 30`: ACK only (`9041ff`), no completion and no error. Position reading unchanged at pan -886 tilt 124 | `--raw --port 1259`. ACK after 8 ms, then waited 5 s |
 | 7 | `uv run ec20-steer save N` on the named preset, then move the camera and `recall N` | The camera returns to the saved position | `save 2` was sent twice, at two positions, and `recall 2` afterwards went to the second position (seen at the bench) | `--raw --port 1259`. `save 1` wasn't overwritten at a new position |
 | 8 | `uv run ec20-steer position` | Unknown. A completion that carries a position is printed as `pan P tilt T` | At B: `COMPLETION 90500f0c080a0000070cff`, printed `pan -886 tilt 124` | Standard Sony form, not documented for the EC20. T8 step 3 reads the position over REST. `--raw --port 1259`, reply after 50 ms. At A: `COMPLETION 90500000000000000000ff`, `pan 0 tilt 0`. Back at B the reading was the same as before, and it was identical five more times in the session |
+| 8a | If step 8 printed a position: `uv run ec20-steer position` at preset A, then at preset B, then at A again | Unknown. The readings differ between A and B and repeat at A. Note the numbers | A: `pan 0 tilt 0`. B: `pan -886 tilt 124`. A again: `pan 0 tilt 0` | December 28, 2026, new defaults, tracking off, one round. Same numbers as December 27. The VISCA version of T8 step 3. It says whether the reading is good enough to tell two shots apart |
 | 9 | `uv run ec20-steer moveto P T` with a position read in step 8 | Unknown. Note whether the camera moves, and run step 8 again | `moveto -886 124` with the camera already there: `ACK 9041ff`, `COMPLETION 9051ff`. Position reading unchanged | Standard Sony form, not documented for the EC20. `--raw --port 1259`, ACK after 26 ms. A move to a different position wasn't tried |
 
 ### Preset range
@@ -180,7 +181,7 @@ This is a failure reported from lecture rooms, not something the Epiphan pages d
 | 10 | Now `uv run ec20-steer recall N` on the lectern preset | Unknown. Does the camera go to the lectern preset? | | Note each reply |
 | 11 | Keep watching after step 10 | Unknown. Does tracking pick up the person at the lectern, go back to the person in the seats, or stop? | | This decides whether a recall is enough to correct tracking |
 | 12 | Repeat steps 9 to 11 with tracking turned off just before the recall and on again just after it | Note whether tracking starts on the person in the recalled shot | | Done by hand in the web interface or with the remote |
-| 13 | `uv run ec20-steer position` while the camera is on the wrong person, and again on the lectern preset | Unknown. If both replies carry a position, the bridge could tell that the camera has drifted | | Depends on T6 step 8, or on T8 step 3, which reads the position over REST |
+| 13 | `uv run ec20-steer position` while the camera is on the wrong person, and again on the lectern preset | Unknown. If both replies carry a position, the bridge could tell that the camera has drifted | | Depends on T6 steps 8 and 8a, or on T8 step 3, which reads the position over REST |
 
 
 ### Which setup fits
