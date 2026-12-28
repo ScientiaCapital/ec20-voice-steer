@@ -386,7 +386,7 @@ async def test_doctor_names_a_refused_array_connection_without_its_address(
     await server.wait_closed()
     monkeypatch.setenv("EC20_STEER_SOURCE_HOST", "127.0.0.1")
     monkeypatch.setenv("EC20_STEER_SOURCE_PORT", str(port))
-    use_visca(monkeypatch, [None, VERSION_REPLY])
+    use_visca(monkeypatch)
     code = await asyncio.to_thread(cli.main, ["--ip", FAKE_IP, "doctor"])
     out = capsys.readouterr().out
     assert code == 1
