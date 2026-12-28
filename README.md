@@ -35,18 +35,18 @@ The recall is a VISCA message. The EC20 docs list Sony VISCA on port 52381, a po
 
 Some arrays, such as the Audio-Technica ATND1061, can send a recall themselves and need no bridge ([recipe](docs/atnd1061-recipe.md)). The ATND1061 sends VISCA over IP to port 52381, so that path depends on why the port gave no reply. That's an open question for Epiphan engineering.
 
-This is a proof of concept. Preset save and recall ran on one bench EC20 with its tracking off. Everything else is tested without hardware, against a fake camera and mock arrays, and nothing has run against a real array yet. One open question decides whether the design works: does a recall hold while the camera's own tracking is on? That's T7 in the [test plan](docs/test-plan.md). The [review brief](docs/review-brief.md) says what is shown, what isn't, and how to check it in about 15 minutes.
+This is a proof of concept. Preset save and recall ran on one bench EC20. Everything else is tested without hardware, against a fake camera and mock arrays, and nothing has run against a real array yet. That camera refused every recall while its Presenter tracking was on, and took them once tracking was off. So correcting a tracking camera means switching tracking off, recalling the preset, and switching tracking on again. That worked by hand with one person, and the program doesn't do it yet. The rest of that question is T7 in the [test plan](docs/test-plan.md). The [review brief](docs/review-brief.md) says what is shown, what isn't, and how to check it in about 15 minutes.
 
 ## What it tests
 
 | Test | Question | State |
 |---|---|---|
-| T1 | Does the EC20 accept a VISCA preset recall from a third-party sender on the network? | Steps 1 to 5 run on one bench EC20. It did with no header on UDP 1259, and gave no reply on UDP 52381. Step 6, with tracking on, not yet run |
+| T1 | Does the EC20 accept a VISCA preset recall from a third-party sender on the network? | Run on one bench EC20. It did with no header on UDP 1259, and gave no reply on UDP 52381. With Presenter tracking on, it refused the recall |
 | T2 | Does zone to preset routing work, including two talkers going back and forth? | Built with a laptop standing in for the array |
 | T3 | Does Pearl Mini record the shot changes, and can Epiphan Edge share the clip? | Bench test, no code needed |
 | T4 | Does a real ceiling array do the same thing? | Waiting on an array |
 | T5 | Can the EC20 bring the array's Dante audio to a Pearl Nano, which has no Dante input? | Bench test |
-| T6 | What does the EC20 do with each VISCA message: with and without the header, across the preset range, and while tracking is on? | Steps 1 to 12 and 19 run on one bench EC20. Tracking not yet run |
+| T6 | What does the EC20 do with each VISCA message: with and without the header, across the preset range, and while tracking is on? | Steps 1 to 14, 16 and 19 run on one bench EC20 |
 | T7 | Can the EC20's own Zone tracking hold the shot on the front of a room, alone or together with voice steering? | Bench test |
 | T8 | Does the EC20's REST API switch tracking, read the camera's position, and recall presets like VISCA does? | Built, not yet run on a real EC20 |
 
@@ -279,7 +279,7 @@ To rebuild the README art after a change, run `python3 scripts/build_readme_art.
 
 ## Status
 
-Proof of concept. Built: the VISCA client, the REST client, the `doctor` preflight, the zone router with its debounce, the key and mic stand-ins, the fake EC20 listener, the position bridge with its decision engine, and the array adapters listed above with their mock arrays, all tested without a network. On December 27, 2026, the VISCA client ran against one bench EC20 (T1 steps 1 to 5, T6 steps 1 to 12 and 19). The defaults come from that run, and two preset recalls worked with them on December 28, 2026. Not yet done: a recall while tracking is on, the zone router or the bridge on a real EC20, the REST API, and any run against a real array. The Nureva adapter can't sign in yet, and the Yamaha adapter has no parser yet. The bridge recalls a preset when the talker changes region. It doesn't yet notice a camera that has drifted while the talker stays put. Next steps: T1 step 6, T2 with the back and forth rows, T6 step 13, T7, and T8 on a bench EC20, then an array.
+Proof of concept. Built: the VISCA client, the REST client, the `doctor` preflight, the zone router with its debounce, the key and mic stand-ins, the fake EC20 listener, the position bridge with its decision engine, and the array adapters listed above with their mock arrays, all tested without a network. On December 27, 2026, the VISCA client ran against one bench EC20 (T1 steps 1 to 5, T6 steps 1 to 12 and 19). The defaults come from that run, and presets 1 to 8 were recalled with them on December 28, 2026, with tracking off. With Presenter tracking on, the camera refused the recalls (T6 step 14). Not yet done: switching tracking around a recall from the program, the zone router or the bridge on a real EC20, the REST API, and any run against a real array. The Nureva adapter can't sign in yet, and the Yamaha adapter has no parser yet. The bridge recalls a preset when the talker changes region. It doesn't yet notice a camera that has drifted while the talker stays put. Next steps: T2 with the back and forth rows, T7 with a second person, and T8 on a bench EC20, then an array.
 
 ## License
 

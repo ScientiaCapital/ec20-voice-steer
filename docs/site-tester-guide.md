@@ -97,10 +97,10 @@ Everything stays on the laptop unless you choose to send it.
 ## Known limits
 
 - Nothing has run against a real array or in a real room yet. On our bench, preset save and recall worked on one EC20 on
-  firmware 3.6.44, with its auto tracking off. Your camera's firmware may behave differently. The Shure support was written from Shure's published
+  firmware 3.6.44, mostly with its auto tracking off. Your camera's firmware may behave differently. The Shure support was written from Shure's published
   command strings and tested against a simulated array.
-- We don't yet know what the camera does with a preset recall while its own auto tracking is on. The first rooms
-  may need tracking off for voice steering.
+- Our test camera refused preset recalls while its own auto tracking was on, in Presenter mode. For now, voice steering
+  needs auto tracking off.
 - Whether a Shure array accepts a second connection at the same time is unverified, so the program allows one
   reader per laptop, and you should keep other tools off the command port during the test.
 - The thresholds in the example config are starting values. None has been tuned in a room.

@@ -4,9 +4,9 @@ What the bench found about the EC20 and VISCA. Each finding has a date, the came
 evidence: the command that was run and the reply, copied from the run. The questions are the rows of T6 in
 [the test plan](test-plan.md).
 
-The first run was on December 27, 2026, against one bench EC20. Each finding is what that camera did on that day. The laptop and the camera were on the same subnet with no VPN, the camera's web interface loaded from the laptop, and tracking was off throughout.
+The first run was on December 27, 2026, against one bench EC20. Each finding is what that camera did on that day. The laptop and the camera were on the same subnet with no VPN, the camera's web interface loaded from the laptop, and tracking was off throughout that day.
 
-The December 27 commands below are as they were run, when `ec20-steer` sent the VISCA over IP header to UDP 52381 by default. It now sends no header to UDP 1259. To repeat a command shown without `--raw`, add `--header`. To repeat `--raw version`, add `--port 52381`. The December 28 rows ran with the new defaults and no flags, on the same camera, with tracking off.
+The December 27 commands below are as they were run, when `ec20-steer` sent the VISCA over IP header to UDP 52381 by default. It now sends no header to UDP 1259. To repeat a command shown without `--raw`, add `--header`. To repeat `--raw version`, add `--port 52381`. The December 28 rows ran with the new defaults and no flags, on the same camera. Tracking was off, except where a row says it was on.
 
 ## Rules for this page
 
@@ -26,6 +26,11 @@ The December 27 commands below are as they were run, when `ec20-steer` sent the 
 - The Port tab also lists a TCP port, default 5678, and a UDP port, default 1259. The page doesn't say what
   either is for (kb: ec20/ec20-network-settings). The bench camera's Port tab showed HTTP Port 80, RTSP Port 554, TCP
   Port 5678, and UDP Port 1259, and the camera answered VISCA with no header on the last two.
+- While tracking is on, the pan, tilt and zoom controls in the web interface are disabled
+  (kb: ec20/ec20-web-interface-overview). The page doesn't say what happens to a preset recall sent over VISCA.
+- The web interface shows a thumbnail of each saved preset, a snapshot from the moment the preset was created that
+  doesn't update (kb: ec20/ec20-web-interface-overview). The bench camera's previews didn't match that. See the last
+  finding below.
 - The pages don't list the VISCA messages the EC20 accepts.
 
 ## Findings
@@ -43,6 +48,12 @@ The December 27 commands below are as they were run, when `ec20-steer` sent the 
 | December 27, 2026 | 3.6.44 (the camera's Device Info page) | None (T1 step 4) | `ec20-steer --raw --port 1259 recall 1` after moving the camera away | With the default 1 second wait: ACK, no completion, and the camera still returned to A. With `--timeout 5`: ACK, then completion | Proven that the default wait ended before the completion of a recall that had to travel |
 | December 28, 2026 | Not read again (3.6.44 on December 27) | 1 | `ec20-steer version` and `doctor` | `COMPLETION 90500052ff`, and `doctor` said the camera answers headerless VISCA on UDP 1259 | Proven for the new defaults |
 | December 28, 2026 | Not read again (3.6.44 on December 27) | 5, 8 | `ec20-steer recall 2`, then `recall 1`, with `position` before, between and after | Each recall got `ACK 9042ff`, then `COMPLETION 9052ff`. The position read `pan 0 tilt 0`, then `pan -886 tilt 124`, then `pan 0 tilt 0`, the A and B readings from December 27 | Proven that both recalls that had to travel completed within the new default wait |
+| December 28, 2026 | Not read again (3.6.44 on December 27) | 13, 10 | `ec20-steer recall N` with N = 1 to 5, tracking off. The web interface listed presets 1 to 4, and 3 and 4 were saved there | 1 to 4 each got ACK, then completion, and four different positions. 5, not saved, got ACK only, and the camera didn't move | Proven that the web interface and VISCA use the same preset numbers |
+| December 28, 2026 | Not read again (3.6.44 on December 27) | 14 | `ec20-steer recall N` with N = 2, 2, 1, 4, Presenter tracking on, one person in frame | `ERROR 906041ff` each time, with no ACK. `position` answered, and its readings kept changing as tracking moved the camera | Proven for Presenter mode: the camera refuses a recall while tracking is on. Zone mode not tried. Whether this is intended: ask Epiphan engineering |
+| December 28, 2026 | Not read again (3.6.44 on December 27) | 16 | Tracking turned off in the web interface, then `recall 2` and `recall 1` | Each got ACK, then completion, and the position reading held | Proven |
+| December 28, 2026 | Not read again (3.6.44 on December 27) | None (T7 steps 8 and 12, in part) | After the recall of preset 1, tracking turned on again in the web interface | The person at the bench reported that tracking picked them up right away and followed them from side to side | Proven once, by hand, with one person. The case with a second person in the room hasn't been run |
+| December 28, 2026 | Not read again (3.6.44 on December 27) | None (T1 step 3) | The previews in the web interface's preset list | Presets 1, 2 and 4 showed "No preview". Preset 3 showed a picture of a different place, taken before the camera came to this bench. On December 27 the list held only presets 1 and 2. Presets 5 to 8, saved in the web interface later that day, each showed a picture ("Total 8 / 50"), and 1 to 4 hadn't changed. | Unclear why: ask Epiphan engineering. Until then, don't use the previews to tell presets apart |
+| December 28, 2026 | Not read again (3.6.44 on December 27) | 13 | `ec20-steer recall N` with N = 5 to 8, tracking off, all saved in the web interface. Then 5 and 8 again with `--timeout 15` | Each got ACK, and the position reading then matched no other preset. 6 and 7 completed within the default wait. 5 and 8 completed only with the longer wait | Proven for the numbers up to 8. No completion within the default wait doesn't mean that the recall failed or that the preset isn't saved |
 
 Status is one of: proven, not supported, or unclear (say what would settle it).
 
@@ -60,5 +71,7 @@ Status is one of: proven, not supported, or unclear (say what would settle it).
 
 ## Still open
 
-T6 steps 13 to 18 and all of T8. Also open: why UDP 52381 gave no reply, whether headerless VISCA on UDP 1259 and TCP
-5678 is the intended third-party interface, whether a preset recall works over TCP, and what tracking does to a recall.
+T6 steps 15, 17 and 18 and all of T8. Also open: why UDP 52381 gave no reply, whether headerless VISCA on UDP 1259 and TCP
+5678 is the intended third-party interface, whether a preset recall works over TCP,
+whether refusing a recall while tracking is on is intended, what Zone mode does with a recall, and why the preset
+previews are missing or wrong.

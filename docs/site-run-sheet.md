@@ -10,9 +10,11 @@ from the visit go in a file that isn't tracked.
 
 Know these from the bench, because they change the plan for the room:
 
-- Whether a preset recall holds while tracking is on (T6 steps 14 to 16, T7 steps 5 to 7). If it doesn't,
-  tracking is off in the room for voice steering, or the room uses Zone tracking alone.
-- Which preset numbers VISCA accepts, and whether they start at 0 or 1 (T6 steps 10 to 13).
+- A preset recall doesn't hold while Presenter tracking is on: the bench EC20 refused it (T6 step 14). Until the bridge
+  can switch tracking around a recall, tracking is off in the room for voice steering, or the room uses Zone tracking
+  alone. A recall in Zone mode hasn't been tried (T7 steps 5 to 7).
+- VISCA and the web interface use the same preset numbers, seen on presets 1 to 8 (T6 step 13). Don't go by the preset
+  previews: on the bench some were missing and one was old. Recall each preset and look.
 - That the bridge ran from end to end against a real array at least once, or that this visit is the first time.
 
 Ask the site's AV team for these in advance:

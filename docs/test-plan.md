@@ -17,7 +17,9 @@ Second run: December 28, 2026, the same bench EC20, with the new defaults and no
 | 3 | Move the camera in the web interface, then `uv run ec20-steer save 2` | ACK | `ACK 9042ff`, then `COMPLETION 9052ff` | `--raw --port 1259`. ACK after 12 ms. A first `save 2` before the camera was moved also got ACK (`9041ff`, 11 ms) and completion (`9051ff`), so both presets held one position until this run. The web interface showed "Total 2 / 50", presets 1 and 2, each with "No preview", and Call moved the camera to the saved positions |
 | 4 | `uv run ec20-steer recall 1` | The camera returns to A | The camera returned to A (seen at the bench). ACK, and a completion when the wait was long enough | `--raw --port 1259`. Already on A: `ACK 9042ff` (10 ms), `COMPLETION 9052ff`, no movement. After moving away, default wait: `ACK 9042ff` (11 ms), no completion within 1 s. With `--timeout 5`: `ACK 9041ff` (4 ms), `COMPLETION 9051ff`. Move not timed. The default wait then, 1 s, was shorter than a recall that has to travel. It is now up to 5 s. December 28, 2026, no flags, from B: `ACK 9042ff` (5 ms), `COMPLETION 9052ff`, and `position` then read pan 0 tilt 0, which is A |
 | 5 | `uv run ec20-steer recall 2` | The camera goes to B | The camera went to B (seen at the bench). `ACK 9042ff`, then `COMPLETION 9052ff` | `--raw --port 1259 --timeout 5`. ACK after 9 ms. The camera was seen going between both positions. December 28, 2026, no flags, from A: `ACK 9042ff` (5 ms), `COMPLETION 9052ff`, and `position` then read pan -886 tilt 124, which is B |
-| 6 | Recall while auto tracking is on | Does the preset win, or does tracking take over? | | Tells a designer whether both can run in one room |
+| 6 | Recall while auto tracking is on | Does the preset win, or does tracking take over? | Tracking keeps the camera. Each recall was refused with `ERROR 906041ff`, and the camera never went to the preset | December 28, 2026, Presenter mode, one person in frame. `recall 2`, `recall 2`, `recall 1`, `recall 4`: the error after 2 to 3 ms each, and no ACK. The same rows as T6 step 14. Zone mode wasn't tried |
+
+Third run: December 28, 2026, later the same day, the same bench EC20 and defaults. Presets 1 to 4 were recalled with tracking off, then recalls were sent with Presenter tracking on and one person in frame, and again after tracking was turned off. The results are in step 6 and in T6 steps 13, 14 and 16.
 
 ## T2: Zone to preset routing with the array stand-in
 
@@ -85,7 +87,7 @@ The Epiphan pages list Sony VISCA on port 52381, which can't be changed (kb: ec2
 
 `save` overwrites a preset with no undo. Run a `save` row only on a preset number the maintainer named for this test.
 
-First bench run: December 27, 2026, one bench EC20, firmware 3.6.44 as shown on its Device Info page, tracking off. Steps 1 to 12 and 19 ran. Unless Notes say otherwise, steps 3 to 12 ran as `ec20-steer --raw --port 1259 ...` with `--timeout` set to 5 or 3 seconds. Steps 13 to 18 weren't run.
+First bench run: December 27, 2026, one bench EC20, firmware 3.6.44 as shown on its Device Info page, tracking off. Steps 1 to 12 and 19 ran. Unless Notes say otherwise, steps 3 to 12 ran as `ec20-steer --raw --port 1259 ...` with `--timeout` set to 5 or 3 seconds. On December 28, 2026, step 13, then steps 14 and 16, ran on the same camera with the new defaults and no flags. Firmware wasn't read again. Steps 15, 17 and 18 haven't been run.
 
 The defaults have changed since that run (see T1). To repeat step 1 as it ran, use `ec20-steer --header version`. For step 2, use `ec20-steer --raw --port 52381 version`. The sequence reset question in step 4 needs `--header` and a camera that answers it.
 
@@ -118,7 +120,7 @@ The docs give three numbers. Presets max is 255 (kb: ec20/ec20-technical-specifi
 | 10 | `recall 0`, `recall 1`, `recall 11`, `recall 12` | Note the reply for each | 1 (saved): ACK `9041ff`, completion `9051ff`, reading became pan 0 tilt 0. 0, 11 and 12: ACK only, no completion and no error, reading stayed pan -886 tilt 124 | `--raw --port 1259`, camera starting at B, `position` after each recall, waited 3 s. Then `recall 2` got ACK and completion and the reading returned to pan -886 tilt 124 |
 | 11 | `recall 49`, `recall 50`, `recall 51` | Note the reply for each | ACK only for each, no completion and no error. Reading stayed pan -886 tilt 124 | Around the maximum in the web interface's example. `--raw --port 1259`, waited 3 s. None of these had been saved |
 | 12 | `recall 100`, `recall 254` | Note the reply for each | ACK only for each, no completion and no error. Reading stayed pan -886 tilt 124 | 254 is the highest number one VISCA byte can carry. `--raw --port 1259`, waited 3 s. Neither had been saved. No number in steps 10 to 12 was refused with an error. The socket digit in the session's replies varied between 1 and 2 and didn't follow the preset number |
-| 13 | Save a preset in the web interface, note its number there, then `recall` that number and the number below it | Tells whether VISCA preset numbers start at 0 or 1 | | |
+| 13 | Save a preset in the web interface, note its number there, then `recall` that number and the number below it | Tells whether VISCA preset numbers start at 0 or 1 | The numbers match. Presets 3 and 4, saved in the web interface, came back with `recall 3` and `recall 4` | December 28, 2026, tracking off. Positions read after each recall: preset 1 pan 0 tilt 0, preset 2 pan -886 tilt 124, preset 3 pan -264 tilt 483, preset 4 pan -2119 tilt 16. Each got ACK, then completion. `recall 5`, not saved, got ACK, no completion within 5 s, and no movement. The list showed "Total 4 / 50". Presets 5 to 8 were then saved in the web interface and recalled, tracking off: preset 5 pan 1617 tilt 804, preset 6 pan 1617 tilt 285, preset 7 pan 2288 tilt 285, preset 8 pan 2448 tilt 161, which was also the reading before the first of these recalls. 6 and 7 got ACK, then completion. 5 and 8 got ACK and reached their positions, but no completion within 5 s. With `--timeout 15` both completed, and each command took 6 to 7 s in all |
 
 ### Auto tracking
 
@@ -126,9 +128,9 @@ Tracking is turned on and off in the web interface, and the remote's F3 and F4 k
 
 | Step | Command | Expected | Result | Notes |
 |---|---|---|---|---|
-| 14 | Tracking on in Presenter mode, someone in frame, then `recall N` | Does the camera go to the preset and stay, go and come back, or ignore the recall? | | Same question as T1 step 6 |
+| 14 | Tracking on in Presenter mode, someone in frame, then `recall N` | Does the camera go to the preset and stay, go and come back, or ignore the recall? | It refuses the recall. Each one got `ERROR 906041ff` and no ACK, and tracking kept moving the camera | December 28, 2026, one person in frame. `recall` 2, 2, 1 and 4, the error after 2 to 3 ms each. `position` answered throughout and its readings kept changing, for example from pan 310 to pan -1206 |
 | 15 | Tracking on with a saved preset as the tracking start position, nobody in frame, then `recall N` on another preset | Does the camera stay on the recalled preset or return to the tracking start preset? | | Wait longer than the Target Retention Time set on the camera |
-| 16 | Tracking off in the web interface, then `recall N` | The camera goes to the preset and stays | | The documented way to turn tracking off |
+| 16 | Tracking off in the web interface, then `recall N` | The camera goes to the preset and stays | It does. `recall 2`, then `recall 1`, each got ACK, then completion | December 28, 2026, right after step 14. Turning tracking off left the camera where it was. The position reading stayed the same for about 7 s after each recall, when the check ended |
 
 ### Recalls in quick succession
 
@@ -169,7 +171,7 @@ Set up two zones at the front, a lectern and a board, and none over the seats. S
 | 5 | Zone tracking on, someone in the lectern zone, then `uv run ec20-steer recall N` on the seats preset | Unknown. Does the camera go to the seats preset and stay, go and come back, or ignore the recall? | | Note each reply |
 | 6 | The same as step 5, with nobody in any zone | Unknown. Does the camera stay on the seats preset or return to the Tracking Start Area? | | |
 | 7 | After step 5, the person in the lectern zone moves to the board zone | Unknown. Does Zone tracking take the shot back? | | This is the handover the combined setup needs |
-| 8 | Tracking off in the web interface, `recall N`, then tracking on again | Unknown. Does the recall hold while tracking is off, and what does the camera do when tracking comes back on? | | The remote's F3 key starts tracking and F4 exits it (kb: ec20/ec20-auto-tracking-in-the-web-interface) |
+| 8 | Tracking off in the web interface, `recall N`, then tracking on again | Unknown. Does the recall hold while tracking is off, and what does the camera do when tracking comes back on? | Not run in Zone mode. In Presenter mode, by hand: the recall held while tracking was off, and tracking then picked up the person in the recalled shot | December 28, 2026, one person, starting from preset 1. The person at the bench reported that it picked them up right away and followed them from side to side for about 10 s. The remote's F3 key starts tracking and F4 exits it (kb: ec20/ec20-auto-tracking-in-the-web-interface) |
 
 ### Pulling a lost camera back
 
@@ -180,7 +182,7 @@ This is a failure reported from lecture rooms, not something the Epiphan pages d
 | 9 | Presenter tracking on. Try to get the camera to follow a second person into the seats while the first person keeps talking at the lectern | Unknown. Note whether the camera can be made to follow the wrong person, and how | | If it can't be reproduced, say so and stop here |
 | 10 | Now `uv run ec20-steer recall N` on the lectern preset | Unknown. Does the camera go to the lectern preset? | | Note each reply |
 | 11 | Keep watching after step 10 | Unknown. Does tracking pick up the person at the lectern, go back to the person in the seats, or stop? | | This decides whether a recall is enough to correct tracking |
-| 12 | Repeat steps 9 to 11 with tracking turned off just before the recall and on again just after it | Note whether tracking starts on the person in the recalled shot | | Done by hand in the web interface or with the remote |
+| 12 | Repeat steps 9 to 11 with tracking turned off just before the recall and on again just after it | Note whether tracking starts on the person in the recalled shot | Partly run: with one person it did (see step 8). The wrong-person case hasn't been run | Done by hand in the web interface or with the remote |
 | 13 | `uv run ec20-steer position` while the camera is on the wrong person, and again on the lectern preset | Unknown. If both replies carry a position, the bridge could tell that the camera has drifted | | Depends on T6 steps 8 and 8a, or on T8 step 3, which reads the position over REST |
 
 
@@ -190,10 +192,10 @@ Fill this in from the rows above and from T6 steps 14 to 16.
 
 | Setup | Who moves the camera | Works if | Verdict |
 |---|---|---|---|
-| Voice only | `ec20-steer run`, from the array's positions | A recall holds with tracking off (T6 step 16) | |
+| Voice only | `ec20-steer run`, from the array's positions | A recall holds with tracking off (T6 step 16) | Works on the bench for the recall itself, on one EC20. Not run with an array |
 | Zone only | The EC20's Zone tracking | The camera stays on the front zones while people move in the seats (step 2) | |
 | Both | Zone tracking at the front, voice recalls for the seats | A recall holds while Zone tracking is on, and Zone tracking takes the shot back (steps 5 and 7) | |
-| Tracking, corrected by voice | Presenter tracking, with a voice recall when it is on the wrong person | A recall moves the camera and tracking then follows the person in the recalled shot (steps 10 and 11) | |
+| Tracking, corrected by voice | Presenter tracking, with a voice recall when it is on the wrong person | A recall moves the camera and tracking then follows the person in the recalled shot (steps 10 and 11) | A plain recall can't do it: the camera refuses recalls while Presenter tracking is on (T6 step 14). Tracking has to be switched off for the recall and on again after it (step 12) |
 
 Tracking is documented in the web interface and on the remote, and the Crestron module's help pages list tracking on, off and toggle inputs and a tracking mode input (1 for Presenter, 2 for Zone) (kb: ec20/8-tracking). The Q-SYS plugin also sets tracking on or off and the mode (kb: ec20/control-panel). The Crestron pages don't list what the module sends to the camera, though some mention REST requests (kb: ec20/12-debug, ec20/3-connection, ec20/cannot-connect-to-the-device). Epiphan's EC20 REST API spec (T8) lists `POST /ai/param` with `enable` and `mode`, and `ec20-steer tracking on|off` calls it. If a recall only holds with tracking off, the combined setup can switch tracking from software with that call once T8 steps 1, 2, 11 and 12 show it works on this camera.
 
@@ -240,16 +242,16 @@ Epiphan's published [EC20 REST API spec](https://epiphan-video.github.io/pearl_a
 - Why did UDP 52381 give no reply on firmware 3.6.44, with or without the header, when the web interface labels it Sony Visca? A question for Epiphan engineering (T1 step 1, T6 steps 1 and 2).
 - Is headerless VISCA on UDP 1259 and TCP 5678 the intended third-party interface? Only the version inquiry has been sent over TCP (T6 step 19).
 - Is an ACK with no completion the designed reply for a preset that isn't saved (T6 steps 6 and 10 to 12)?
-- Why does a preset saved over VISCA show "No preview" in the web interface (T1 steps 2 and 3)?
-- How long from the packet to a settled camera on a preset recall?
-- What happens when auto tracking and a preset recall collide (T1 step 6)?
+- Why are the preset previews in the web interface missing or wrong? The docs describe a snapshot from the moment the preset was created (kb: ec20/ec20-web-interface-overview). On December 28, 2026, presets 1 and 2, saved over VISCA, and preset 4, saved in the web interface, showed "No preview". Preset 3, also saved in the web interface, showed a picture of a different place from before the camera came to the bench. Presets 5 to 8, saved in the web interface later that day, each showed a picture ("Total 8 / 50"), and 1 to 4 hadn't changed. A question for Epiphan engineering (T1 step 3).
+- How long from the packet to a settled camera on a preset recall? Two recalls on December 28, 2026 completed after the default 5 second wait had ended (T6 step 13), so the default may need to be longer.
+- Is the camera meant to refuse a recall with `906041ff` while Presenter tracking is on (T1 step 6, T6 step 14)? What is the supported way for a third party to switch tracking off and on around a recall? Questions for Epiphan engineering.
 - How does the array's own hold or dwell setting compare with the router's debounce in the back and forth rows?
 - Is Dante audio embedded in the EC20's HDMI and SDI outputs, or only in its network streams (T5 steps 4 and 4a)? One informal try said HDMI carries it. Confirm and record firmware.
-- Which preset numbers can VISCA save and recall, and is 0 one of them? Presets saved as 1 and 2 over VISCA showed as 1 and 2 in the web interface. Step 13, the other direction, hasn't run (T6 steps 10 to 13).
+- Which preset numbers can VISCA save and recall, and is 0 one of them? Presets 1 to 8 have the same numbers in both places: 1 and 2 saved over VISCA, 3 to 8 in the web interface. Nothing has been saved as 0 or above 8 (T6 steps 10 to 13).
 - What does the EC20 do when a second recall arrives before the first move ends (T6 step 17)?
 - Does Zone tracking keep the camera on the front of the room while people move in the seats (T7 step 2)?
 - Does a preset recall hold while Zone tracking is on, and does Zone tracking take the shot back afterward (T7 steps 5 and 7)?
-- When Presenter tracking is on the wrong person, does a preset recall put it back on the right one (T7 steps 10 and 11)?
+- When Presenter tracking is on the wrong person, does turning tracking off, recalling, and turning it on again put it back on the right one (T7 step 12)? A plain recall is refused (T6 step 14).
 - Does `POST /ai/param` switch tracking and its mode on this camera, and which `mode` value is Presenter (T8 steps 1, 11 and 12)?
 - Does `GET /movement/current-position` give a reading that differs between presets and repeats, and in what units (T8 step 3)?
 - Do presets saved over VISCA and over REST share one store, and do they behave the same while tracking is on (T8 steps 6, 7 and 13)?
