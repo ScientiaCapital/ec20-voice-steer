@@ -1,7 +1,7 @@
 # Changelog
 
 All notable changes to ec20-voice-steer. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
-This is a proof of concept. Nothing listed here has run against a real EC20 or a real array yet, and each release
+This is a proof of concept. The VISCA client has run on one bench EC20. Nothing has run against a real array yet. Each release
 says what was tested and how.
 
 ## Unreleased
@@ -16,12 +16,22 @@ says what was tested and how.
 - This changelog.
 
 ### Fixed
+- With no header, a completion left over from one recall was read as the reply to the next, which could hide a timeout in
+  `run` and `route`. Leftover replies are now dropped.
+- A copy of `.env.example` with only the camera address filled in now loads. The empty array port used to stop it.
 - The mock arrays no longer print a traceback when a client quits without closing the connection.
 
 ### Tested
-- 532 unit tests, no network. The REST client runs against a fake camera that issues a real Digest challenge.
+- 554 unit tests, no network. The REST client runs against a fake camera that issues a real Digest challenge.
 
 ### Changed
+- `ec20-steer` sends VISCA with no header to UDP 1259 by default, the form one bench EC20 (firmware 3.6.44) answered on
+  December 27, 2026. `--header` sends the VISCA over IP header to UDP 52381, the old default. Delete
+  `EC20_STEER_PORT=52381` from an existing `.env`, because it overrides the new default.
+- A single command waits up to 5 seconds for the completion after an ACK (`EC20_STEER_COMPLETION_S`), and says when none
+  came. It no longer waits after an inquiry that was answered.
+- `doctor` checks the framing in use and prints it with the port.
+- `listen` labels a match `same bytes as ec20-steer --header`.
 - SECURITY.md names an Epiphan address as the contact.
 
 ## Position bridge (December 2026)

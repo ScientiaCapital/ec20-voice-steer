@@ -20,12 +20,16 @@ Published by Epiphan, not run here ([EC20 REST API spec](https://epiphan-video.g
 - `GET /movement/current-position` returns pan, tilt and zoom as integers. The spec gives no units.
 - `POST /presets/recall` recalls a preset, and `POST /ai/param` switches tracking on and off.
 
+Seen on one bench EC20, firmware 3.6.44, tracking off, on December 27 and 28, 2026 ([findings](ec20-visca-findings.md)):
+
+- The camera answers the VISCA position inquiry, and the pan and tilt reading differed between two presets and repeated when the camera came back (T6 steps 8 and 8a). The reading carries no zoom.
+
 Unknown until the bench runs:
 
 - Whether the failure can be reproduced at all (T7 step 9).
 - Whether a recall moves the camera while tracking is on, and what tracking does next (T6 steps 14 to 16, T7 steps 10 and 11, T8 step 13).
 - Whether the REST position reading differs between two shots and repeats for the same shot (T8 step 3), whether it follows the camera (T8 step 4), and whether it differs when the camera is on the wrong person (T8 step 15).
-- Whether the camera answers the VISCA position inquiry at all (T6 step 8), whether that reading differs between two shots and repeats (T6 step 8a), and whether it differs when the camera is on the wrong person (T7 step 13).
+- Whether the VISCA position reading differs when the camera is on the wrong person (T7 step 13).
 
 ## What "drifted" means
 
