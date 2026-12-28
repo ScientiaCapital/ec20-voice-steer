@@ -14,18 +14,19 @@ EC20 directly? That path is still here (`route`, `listen`, T4 and `docs/atnd1061
 ## Decisions
 - Working name: ec20-voice-steer. Apache 2.0. Copyright Epiphan Systems Inc. Not an officially supported Epiphan
   product.
-- Private repository. This is the clean copy made on December 27, 2026 from a squashed snapshot, for sharing with
-  a test site. Share it by inviting people to it, never by making it public.
-- A laptop plays the array (keys, or a crude mic level trigger) until a real array is on the bench. It sends a
-  VISCA over IP preset recall the way `ec20-steer` builds it. Whether a real array sends the same bytes is T4.
+- Public repository since December 28, 2026. It started on December 27, 2026 as a clean copy from a squashed snapshot.
+  Anyone can read every file, commit, issue and pull request, so nothing private goes in any of them. Being public
+  isn't the gate 0 sign-off: nobody points an outside site at it before the Epiphan reviewers have signed off.
+- A laptop plays the array (keys, or a crude mic level trigger) until a real array is on the bench. It sends the
+  standard preset recall with no header to UDP 1259. An array that sends VISCA over IP to 52381 needs its own test (T4).
 - Debounce drops a zone change that arrives too soon after the last recall. It doesn't defer it. The test plan's
   back and forth rows decide whether that's good enough.
 - `hold_s` is read from the zone file and not used yet.
 - Preset numbers are limited to 0 to 254, because 0xFF ends a VISCA message.
 
 ## Verified facts (kb.epiphan.com, checked 2026-11-05 and again 2026-12-27)
-- The EC20 takes Sony VISCA on port 52381, and that port can't be changed (ec20/ec20-network-settings). The page
-  names no transport. `ec20-steer` uses UDP, which is a bench test.
+- The EC20 docs list Sony VISCA on port 52381, a port that can't be changed (ec20/ec20-network-settings). The page
+  names no transport. The bench EC20 gave no reply there over UDP.
 - No kb page lists the REST endpoints. Crestron module help pages mention REST: HTTP REST requests on port 80 by
   default (ec20/cannot-connect-to-the-device) and the camera's digest authentication (ec20/12-debug).
 - Network control: REST API, VISCA over IP, NDI, ONVIF, and the browser interface (ec20/ec20-technical-specifications).
@@ -42,7 +43,11 @@ EC20 directly? That path is still here (`route`, `listen`, T4 and `docs/atnd1061
   (pearl-nano/pearl-nano-av-inputs, pearl-nano/pearl-nano-tech-specs).
 
 ## Open questions
-- Does the EC20 send a VISCA completion or only an ACK? (T1)
+- Why did UDP 52381 give no reply from the bench EC20? A question for Epiphan engineering. An array that can only
+  send VISCA over IP to that port depends on the answer. (T1 step 1, T6 steps 1 and 2)
+- Is headerless VISCA on UDP 1259 and TCP 5678 the intended third-party interface? (T6 steps 2, 3, and 19)
+- Is an ACK with no completion the designed reply for a preset that isn't saved? (T6 steps 6 and 10 to 12)
+- Why does a preset saved over VISCA have no preview in the web interface? (T1 steps 2 and 3)
 - When auto tracking is on, does a VISCA preset recall win or does tracking take over? (T1 step 6)
 - Is the debounce-drop behavior acceptable for two talkers trading short lines? (T2 back and forth rows)
 - Does a preset recall hold while the camera's tracking is on, and can the camera's position be read well enough to
@@ -51,14 +56,17 @@ EC20 directly? That path is still here (`route`, `listen`, T4 and `docs/atnd1061
 - What does the array send exactly, and does its own hold or dwell setting replace the router's debounce? (T4)
 
 ## Where to pick up (December 27, 2026)
-State: everything is tested without a network, against a fake camera and mock arrays. Nothing has run against a
-real EC20 or a real array. The REST client, `doctor`, the position bridge and the mocks are on main.
+State: on December 27, 2026, T1 steps 1 to 5 and T6 steps 1 to 12 and 19 ran on one bench EC20, firmware 3.6.44 as
+shown on its Device Info page. `ec20-steer` now defaults to what that camera answered: no header, UDP 1259, and up to
+5 seconds for a completion. `--header` is the old form. On December 28, 2026, `version`, `doctor`, `recall 2` and
+`recall 1` worked with the new defaults on the same camera, with tracking off. Results are in `docs/test-plan.md` and
+`docs/ec20-visca-findings.md`. Everything else is tested without a network, against a fake camera and mock arrays. Not
+run yet: a recall with tracking on, T2, T3, T7, T8, the bridge on a real EC20, and any real array. The bench team in
+`.claude/agents/` runs each test (see `CLAUDE.md`).
 
-A review polish pass on December 27, 2026 opened one pull request per concern, all against main and all waiting
-for a person's review: the review checklist script and its CI job, the README introduction, the architecture
-page, mypy and coverage in CI with two address leaks in error messages fixed, the gate 0 checklist, a docs
-consistency pass, the REST spec citation, and a drift-check design note. Merge those first. The gate 0 checklist
-pull request lists three wording decisions for the maintainer (NOTICE, the site promise, the contact address).
+The review polish pull requests merged on December 28, 2026. The maintainer waived the second review for them and for
+the bench and new-defaults pull requests, because the Epiphan reviewers read the whole repository at gate 0. The rule
+applies again to every later pull request.
 
 The bridge today recalls a preset when the talker changes region. It doesn't yet notice a camera that has drifted
 while the talker stays put. `docs/drift-check.md` has the design and the bench rows that decide it. Don't build it
@@ -80,7 +88,7 @@ Start here, in order:
 2. Bench setup. Put the EC20, the Pearl Mini and a laptop on one network you control. Note the EC20 firmware
    version. Copy `.env.example` to `.env` and set `EC20_STEER_IP`. Never commit the address. Name the bench camera
    and the sandbox Edge team out loud in the session. Run `uv run ec20-steer doctor` first.
-3. T1 and T2, then T6 steps 1 to 13, in `docs/test-plan.md`. Results go there and in
+3. T1 step 6, T2, and T6 step 13, in `docs/test-plan.md`. Results go there and in
    `docs/ec20-visca-findings.md`, with the date and the firmware version and no addresses or room names.
 4. T6 steps 14 to 16, then T7, all 13 steps. Steps 10 and 11 decide whether a recall is enough to correct
    tracking, and step 13 decides whether the bridge can tell that the camera has drifted.
@@ -100,6 +108,6 @@ Before starting, read `AGENTS.md`. The short version: only the bench EC20 moves,
 kb.epiphan.com, and no customer names or camera addresses go in the repo.
 
 Maintainer decisions (November 5, 2026):
-- Main has no branch protection yet, because the free GitHub plan doesn't allow it on a private repo. The maintainer
-  is moving to GitHub Pro. After that, protect main: changes only through a PR, the Linux tests, lint and the secrets scan
-  must pass, and no force-push.
+- Protect main: changes only through a PR, the Linux tests, lint and the secrets scan must pass, and no force-push. In
+  place since December 28, 2026, with the Linux hook tests required too. No approval is required by GitHub yet, because
+  the maintainer is the only account with access. Turn that on when a reviewer joins.

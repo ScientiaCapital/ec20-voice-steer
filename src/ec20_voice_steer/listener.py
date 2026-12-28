@@ -1,7 +1,7 @@
 """A fake EC20: listen on UDP 52381 and decode every VISCA packet a sender such as a ceiling array sends.
 
 Point the array's camera control target at the laptop instead of the camera. Nothing moves and no preset is
-overwritten. Each packet is printed, decoded and compared with what `ec20-steer` itself sends. By default the
+overwritten. Each packet is printed, decoded and compared with what `ec20-steer --header` sends. By default the
 listener answers a request it recognizes (ACK, then completion) so a sender that waits for replies keeps going.
 It doesn't answer anything it can't name, so a sender's bad packet isn't dressed up as a success.
 """
@@ -123,8 +123,8 @@ def decode(data: bytes) -> Decoded:
             return Decoded("visca-over-ip", payload_type, seq, body, meaning, tuple(notes))
     if _looks_like_visca(data):
         notes = (
-            "no VISCA over IP header: ec20-steer sends one unless --raw is given, and whether the EC20 accepts "
-            "a packet without it is a bench question. Not answered",
+            "no VISCA over IP header: this listener answers only packets that have one. ec20-steer sends without it "
+            "by default, to another port (UDP 1259). Not answered",
         )
         return Decoded("raw visca", None, None, data, describe(data), notes)
     note = f"neither VISCA over IP nor raw VISCA (first bytes {data[:2].hex() or 'none'})"
@@ -148,9 +148,9 @@ def _ec20_steer_packet(d: Decoded) -> tuple[int, bytes] | None:
 
 
 def ec20_steer_match(d: Decoded) -> str | None:
-    """Compare a packet with what `ec20-steer` sends for the same request, sequence number aside.
+    """Compare a packet with what `ec20-steer --header` sends for the same request, sequence number aside.
 
-    A match means the bytes equal what T1 and T2 send to the EC20 on the bench.
+    A match means the bytes equal what `ec20-steer --header` puts on the wire.
     """
     if d.framing != "visca-over-ip" or d.seq is None or d.payload_type in (None, REPLY, CONTROL_REPLY):
         return None
@@ -160,7 +160,7 @@ def ec20_steer_match(d: Decoded) -> str | None:
     payload_type, message = ours
     length_ok = not any(n.startswith("header says") for n in d.notes)
     if payload_type == d.payload_type and message == d.body and length_ok:
-        return "same bytes as ec20-steer"
+        return "same bytes as ec20-steer --header"
     diffs = []
     if payload_type != d.payload_type:
         diffs.append(f"payload type {d.type_name}, ec20-steer uses {PAYLOAD_TYPES[payload_type]}")
