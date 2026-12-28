@@ -220,7 +220,8 @@ class ViscaIP:
 
     async def _send_raw(self, payload_type: int, payload: bytes) -> Reply:
         """Send with no header, and skip what an earlier message left behind: replies already waiting, and
-        completions that arrive before this message's own reply. A command is answered with an ACK first. An inquiry
+        completions that arrive before this message's own reply. A command is answered with an ACK first, as the bench
+        saw for save, recall and moveto, so a command that got only a completion is reported as a timeout. An inquiry
         is answered with a completion on socket 0, and a completion on another socket belongs to a command."""
         while not self._inbox.empty():
             self._inbox.get_nowait()

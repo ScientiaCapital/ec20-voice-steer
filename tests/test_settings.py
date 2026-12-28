@@ -35,6 +35,14 @@ def test_a_copy_of_the_example_file_loads_with_the_defaults(tmp_path: Path) -> N
     assert (settings.timeout_s, settings.completion_s) == (1.0, 5.0)
 
 
+def test_an_empty_address_in_the_environment_blanks_the_one_in_dotenv(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    (tmp_path / ".env").write_text(f"EC20_STEER_IP={FAKE_IP}\n")
+    monkeypatch.setenv("EC20_STEER_IP", "")
+    assert not load_settings().ip
+
+
 def test_bad_port_names_the_variable(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("EC20_STEER_PORT", "70000")
     with pytest.raises(SettingsError) as info:

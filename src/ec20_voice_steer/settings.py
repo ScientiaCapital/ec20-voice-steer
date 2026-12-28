@@ -2,7 +2,7 @@
 
 import ipaddress
 
-from pydantic import Field, SecretStr, ValidationError
+from pydantic import Field, SecretStr, ValidationError, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ENV_PREFIX = "EC20_STEER_"
@@ -11,9 +11,7 @@ ENV_PREFIX = "EC20_STEER_"
 class Settings(BaseSettings):
     """Where the bench EC20 is. The address has no default on purpose: never guess which camera to move."""
 
-    model_config = SettingsConfigDict(
-        env_prefix=ENV_PREFIX, env_file=".env", env_ignore_empty=True, extra="ignore", frozen=True
-    )
+    model_config = SettingsConfigDict(env_prefix=ENV_PREFIX, env_file=".env", extra="ignore", frozen=True)
 
     ip: str | None = None
     port: int | None = Field(default=None, ge=1, le=65535)
@@ -30,6 +28,12 @@ class Settings(BaseSettings):
     """The array's control address. No default, for the same reason as the camera address."""
     source_port: int | None = Field(default=None, ge=1, le=65535)
     """Leave unset to use the array's documented port."""
+
+    @field_validator("port", "source_port", mode="before")
+    @classmethod
+    def _empty_port_is_unset(cls, value: object) -> object:
+        """Ports only. An empty address must stay empty, so it can blank the one in `.env` and nothing is sent."""
+        return None if value == "" else value
 
 
 class SettingsError(Exception):

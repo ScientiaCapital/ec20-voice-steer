@@ -364,7 +364,7 @@ async def _doctor(ip: str, args: argparse.Namespace, settings: Settings, timeout
     answered = reply.kind is not ReplyKind.TIMEOUT
     how = "VISCA over IP" if framing is Framing.HEADER else "headerless VISCA"
     hint = ""
-    if not answered and framing is Framing.RAW and port == Framing.HEADER.default_port:
+    if not answered and args.port is None and framing is Framing.RAW and port == Framing.HEADER.default_port:
         hint = f". Port {port} is the VISCA over IP port: is EC20_STEER_PORT in .env left from an older version?"
     line(answered, f"camera answers {how} on UDP {port}", f"{reply}{hint}")
     password = settings.password.get_secret_value() if settings.password else ""
