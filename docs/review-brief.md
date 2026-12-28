@@ -8,11 +8,17 @@ The repository is a proof of concept, copyrighted to Epiphan Systems Inc. and no
 product ([NOTICE](../NOTICE)). Anything an outside site sees represents Epiphan, so nothing goes to a site before the
 reviewers have signed off at gate 0 below.
 
+The repository has been public since December 28, 2026, so anyone can already read it. That isn't the gate 0 sign-off:
+nobody points an outside site at it before then. The pull requests up to that day merged without a second reviewer, on
+the maintainer's decision, so this review is the first by a second person.
+
 ## What it is
 
-A small program that reads talker positions from a ceiling microphone array and recalls a saved preset on an EC20, so
-the camera goes back to the presenter without a human and without a tracking processor. It also has bench commands for
-the EC20's VISCA and REST interfaces. [README](../README.md) and [ARCHITECTURE](ARCHITECTURE.md) have the detail.
+A small program that reads talker positions from a ceiling microphone array and recalls a saved preset on an EC20
+when the talker moves to a new region. The aim is to put a camera whose own tracking lost the presenter back on them,
+without a human and without a tracking processor. It doesn't do that yet. It can't notice that the camera has drifted
+while the talker stays put ([drift check](drift-check.md)), and whether a recall holds while tracking is on is untested.
+It also has bench commands for the EC20's VISCA and REST interfaces. [README](../README.md) and [ARCHITECTURE](ARCHITECTURE.md) have the detail.
 
 ## What is shown, and what isn't
 
@@ -27,11 +33,10 @@ the EC20's VISCA and REST interfaces. [README](../README.md) and [ARCHITECTURE](
 | What the EC20 does with each VISCA message | Partly known: T6 steps 1 to 12 and 19 ran on one bench EC20 | [test plan T6](test-plan.md), [findings](ec20-visca-findings.md) |
 | Whether a recall holds while the camera's tracking is on | Unknown. It decides whether the design works | [test plan T7](test-plan.md) |
 
-One bench EC20 has been tested, with tracking off. How a recall behaves with tracking on hasn't been tested. The position bridge, the zone
-router and the REST client haven't run against a real EC20, and nothing has run against a real array. The changed defaults (no header, UDP 1259) come from the
+One bench EC20 has been tested, with tracking off. The position bridge, the zone router and the REST client haven't run
+against a real EC20, and nothing has run against a real array. The defaults (no header, UDP 1259) come from the
 December 27 bench run. On December 28, 2026, `version`, `doctor` and two preset recalls worked with those defaults on
-the same camera. The product claims in the docs cite
-kb.epiphan.com page ids, or are marked as bench tests.
+the same camera. The product claims in the docs cite kb.epiphan.com page ids, or are marked as bench tests.
 
 ## Check it yourself
 
@@ -79,6 +84,8 @@ To run all of it in one go, use `bash scripts/review-checklist.sh`. CI runs the 
 - Whether the published REST spec is final, and whether this repository may cite it and build on it as it is. Its
   examples disagree on the tracking start position and the start area, so engineering's answer goes into T8.
 - What an outside site may be promised: a test, no support, and no firmware change.
+- What the EC20 is meant to do with a preset recall while its own tracking is on. The bench will test it (T7), but the
+  intended behavior decides whether this design is worth building on.
 - Where the reviewers hear about testing: an email list or a chat channel, agreed up front.
 
 ## Gates and who is told

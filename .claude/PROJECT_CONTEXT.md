@@ -34,7 +34,8 @@ EC20 directly? That path is still here (`route`, `listen`, T4 and `docs/atnd1061
   for example "Total 3 / 50" (ec20/ec20-web-interface-overview). The Q-SYS plugin exposes presets 0 to 11
   (ec20/control-panel); that is the plugin's range, not the camera's.
 - Auto tracking has Presenter and Zone modes. Zone mode calls a preset when the target enters one of up to four
-  zones, and either mode can start from, and return to, a saved preset (ec20/ec20-auto-tracking-in-the-web-interface).
+  zones. Presenter can start from, and return to, any saved preset. Zone can start from, and return to, one of its
+  zone positions (ec20/ec20-auto-tracking-in-the-web-interface).
 - The EC20 accepts Dante audio input, two channels (one stereo pair). It doesn't support Dante output or Dante
   video (ec20/ec20-feature-list). Input Type can be Line In, the built-in microphones, or Dante, after the free
   Dante license is activated in Audinate Activator. Audio is AAC at 48 kHz (ec20/ec20-audio-configuration).
@@ -55,7 +56,7 @@ EC20 directly? That path is still here (`route`, `listen`, T4 and `docs/atnd1061
 - Is Dante audio embedded in the EC20's HDMI and SDI outputs, or only in its network streams? (T5 step 4)
 - What does the array send exactly, and does its own hold or dwell setting replace the router's debounce? (T4)
 
-## Where to pick up (December 27, 2026)
+## Where to pick up (December 28, 2026)
 State: on December 27, 2026, T1 steps 1 to 5 and T6 steps 1 to 12 and 19 ran on one bench EC20, firmware 3.6.44 as
 shown on its Device Info page. `ec20-steer` now defaults to what that camera answered: no header, UDP 1259, and up to
 5 seconds for a completion. `--header` is the old form. On December 28, 2026, `version`, `doctor`, `recall 2` and

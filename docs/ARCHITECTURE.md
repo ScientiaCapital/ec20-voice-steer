@@ -83,14 +83,14 @@ The spec is published by Epiphan and is not a kb.epiphan.com page. Nothing in it
 
 ## The recording side
 
-Pearl Mini takes SRT, RTSP and NDI|HX network video inputs (pearl-family/network-ip-video-inputs-and-ndi-support). The plan is that it takes the EC20 in as a network source and records the shot changes, and that Epiphan Edge shows the recording and shares the clip. That is T3, and it hasn't been run. Neither step is code in this repository: Python can't call the Epiphan MCP tools, so the Edge part is a step in a Claude session, and every Edge write asks a person first ([SECURITY.md](../SECURITY.md)).
+Pearl Mini takes SRT, RTSP and NDI|HX network video inputs (pearl-family/network-ip-video-inputs-and-ndi-support). The plan is that it takes the EC20 in as a network source and records the shot changes, that the recording uploads to Epiphan Edge, which needs the file management subscription (pearl-family/configure-afu-to-epiphan-edge), and that the clip is shared from there. That is T3, and it hasn't been run. Neither step is code in this repository: Python can't call the Epiphan MCP tools, so the Edge part is a step in a Claude session, and every Edge write asks a person first ([SECURITY.md](../SECURITY.md)).
 
 ## Verified in Epiphan's documentation
 
 - The EC20 docs list Sony VISCA on port 52381, a port that can't be changed (ec20/ec20-network-settings). The page names no transport.
 - The EC20's network control interfaces are the REST API, VISCA over IP, NDI, ONVIF, and the browser interface (ec20/ec20-technical-specifications).
 - Presets max is 255 (ec20/ec20-technical-specifications). `ec20-steer` accepts 0 to 254, because 0xFF ends a VISCA message and can't be a preset number in one byte.
-- Auto tracking has Presenter and Zone modes. Zone mode calls a preset when the target enters one of up to four zones (ec20/ec20-auto-tracking-in-the-web-interface). That's video-based, and this repository tests the audio-based route.
+- Auto tracking has Presenter and Zone modes. Zone mode calls a preset when the target enters one of up to four zones (ec20/ec20-auto-tracking-in-the-web-interface). The feature list calls it monocular humanoid tracking (ec20/ec20-feature-list). This repository tests the audio-based route.
 - In Presenter mode the tracking start position can be the current location or a saved preset. With a preset, the camera returns to it when the target is lost for longer than the Target Retention Time (ec20/ec20-auto-tracking-in-the-web-interface).
 - The EC20 takes Dante audio in, two channels (one stereo pair), and has no Dante output (ec20/ec20-feature-list).
 - Pearl Mini takes SRT, RTSP and NDI|HX network video inputs (pearl-family/network-ip-video-inputs-and-ndi-support).
@@ -116,7 +116,7 @@ Results go in the test plan, and what they show about the camera goes in [the VI
 
 - Why the bench EC20 gave no reply on UDP 52381, and whether headerless VISCA on UDP 1259 and TCP 5678 is the intended third-party interface.
 - Whether a preset recall holds while the camera's tracking is on, over VISCA or REST. No page says, and it decides whether the design works (T6 steps 14 to 16, T7, T8 step 13).
-- Which preset numbers VISCA can save and recall, and whether 0 is one of them. Presets saved as 1 and 2 showed as 1 and 2 in the web interface. The specifications give a maximum of 255 and the web interface's example shows a total out of 50 (ec20/ec20-web-interface-overview).
+- Which preset numbers VISCA can save and recall, and whether 0 is one of them. Presets saved as 1 and 2 showed as 1 and 2 in the web interface. The specifications give a maximum of 255 (ec20/ec20-technical-specifications) and the web interface's example shows a total out of 50 (ec20/ec20-web-interface-overview).
 - Whether the camera's position reading is good enough to tell that it has drifted while tracking is on. Over VISCA it differed between two presets and repeated with tracking off. It hasn't been read over REST, and the REST spec gives no units.
 - Whether dropping a zone change during the router's debounce, instead of deferring it, is good enough in a real room.
 - Whether Dante audio is embedded in the EC20's HDMI and SDI outputs, or only in its network streams.
