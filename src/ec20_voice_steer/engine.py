@@ -18,6 +18,8 @@ from ec20_voice_steer.visca import MAX_PRESET
 class EngineConfig(BaseModel):
     home_preset: int = Field(default=0, ge=0, le=MAX_PRESET)
     """The wide shot. The engine returns here on silence and when more than one talker is active."""
+    go_home: bool = True
+    """With this off, silence and more than one talker leave the camera where it is, for a camera that is tracking."""
     dwell_ms: int = Field(default=800, ge=0)
     """A talker must stay in a new region this long before the shot changes."""
     hysteresis_m: float = Field(default=0.3, ge=0)
@@ -95,6 +97,8 @@ class DecisionEngine:
             first = self._priority_region()
             if first is not None:
                 return self._switch(first.preset, Reason.PRIORITY, first.name, now)
+            if not self.cfg.go_home:
+                return None
             return self._switch(self.cfg.home_preset, Reason.CROSSTALK, None, now)
         if region.preset == self.current:
             self._candidate = None
@@ -115,6 +119,8 @@ class DecisionEngine:
             return None
         self._observed, self._candidate = None, None
         self._history.clear()
+        if not self.cfg.go_home:
+            return None
         return self._switch(self.cfg.home_preset, Reason.SILENCE, None, now)
 
     def _observe(self, ev: PositionEvent) -> Region | None:

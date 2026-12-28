@@ -26,8 +26,16 @@ source:
 # `ec20-steer mock --source shure` plays an array with exactly this frame on this machine, and
 # config.mock-shure.yaml is this file already set up for it.
 
+# For a camera whose own tracking is on, add the two lines below and set EC20_STEER_USER and EC20_STEER_PASSWORD
+# in .env. Each recall then turns tracking off, recalls the preset, and turns tracking on again. Set
+# engine.go_home to false with it, so a pause doesn't pull the camera off the person it is following.
+#
+# camera:
+#   switch_tracking: true
+
 engine:
   home_preset: 0        # the wide shot, used on silence and when more than one talker is active
+  go_home: true         # false: on silence or several talkers, leave the camera where it is
   dwell_ms: 800         # a talker must stay in a new region this long before the shot changes
   hysteresis_m: 0.3     # a talker stays in their region until this far outside it (boxes, polygons)
   hysteresis_deg: 5.0   # the same margin for angular sectors

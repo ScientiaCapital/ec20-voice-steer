@@ -25,6 +25,10 @@ Problems in Epiphan products, Epiphan Edge, or the Epiphan MCP server go to the 
   puts it in an error message. Anyone who can read `.env` has that login. The web interface's default login is
   admin and admin (kb: ec20/ec20-web-interface-overview), and the System tab sets the passwords (kb:
   ec20/ec20-system-configuration). Change the default before the camera is on a network other people use.
+- With `--switch-tracking`, or `camera.switch_tracking` in a config file, `recall`, `route` and `run` change the camera's
+  tracking setting: off before each recall and on again after it. They do it only when tracking was on, and never change
+  the tracking mode. If the program is killed or loses the network between the two, tracking stays off until someone
+  turns it on. It is off by default.
 - REST goes over plain HTTP unless you turn HTTPS on. Digest sign-in keeps the password itself off the wire, but a
   weak password can be guessed from a captured sign-in, and anyone on the path can read and change each request and
   reply. Keep the camera and the machine that runs `ec20-steer` on a network you control.
@@ -50,6 +54,7 @@ Problems in Epiphan products, Epiphan Edge, or the Epiphan MCP server go to the 
 | No default camera address. A settings error names variables, never values | `src/ec20_voice_steer/settings.py` | `tests/test_settings.py`, `tests/test_cli.py` |
 | The REST login is never printed. A REST error carries the method and path, never the address, the login or the password | `src/ec20_voice_steer/rest.py`, `cli.py` | `tests/test_rest.py` |
 | With HTTPS on, the camera's certificate is checked unless `EC20_STEER_REST_VERIFY_TLS` is false. `doctor` prints which of the three is in use | `src/ec20_voice_steer/settings.py`, `rest.py`, `cli.py` | `tests/test_settings.py`, `tests/test_rest.py` |
+| Tracking that was off is left off. Tracking that was turned off is turned on again after a refused recall, a timeout or Ctrl-C, and the program says so when it can't | `src/ec20_voice_steer/tracking.py`, `cli.py` | `tests/test_tracking.py` |
 | A preset outside 0 to 254 is refused before anything is sent | `src/ec20_voice_steer/visca.py`, `cli.py` | `tests/test_visca.py`, `tests/test_cli.py` |
 | DEV, STAGING and the CRM connector are denied in this folder | `.claude/settings.json` | review |
 | Local context, bench logs and saved Edge results never enter git | `.gitignore` | review, gitleaks |

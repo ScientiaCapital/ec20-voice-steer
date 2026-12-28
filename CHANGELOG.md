@@ -9,6 +9,9 @@ says what was tested and how.
 ### Added
 - EC20 REST client and the `tracking`, `rest-position`, `rest-recall` and `rest-save` commands, with the camera
   login in `.env`. Written from Epiphan's EC20 REST API spec, and partly run on one bench EC20 (T8).
+- `--switch-tracking` for `recall` and `route`, and `camera.switch_tracking` for `run`: if the camera's tracking is on, turn
+  it off for the recall and on again after it. Off by default, needs the REST login, and is tested against a fake camera.
+- `engine.go_home`. Set it to false to leave the camera where it is on silence and when more than one person talks.
 - `ec20-steer doctor`, a read-only preflight for the camera, the REST login and the array's port.
 - Site tester guide for the AV person at a test site, and a troubleshooting page.
 - Issue templates for bug reports and bench results.
@@ -36,8 +39,9 @@ says what was tested and how.
 - `ec20-steer` sends VISCA with no header to UDP 1259 by default, the form one bench EC20 (firmware 3.6.44) answered on
   December 27, 2026. `--header` sends the VISCA over IP header to UDP 52381, the old default. Delete
   `EC20_STEER_PORT=52381` from an existing `.env`, because it overrides the new default.
-- A single command waits up to 5 seconds for the completion after an ACK (`EC20_STEER_COMPLETION_S`), and says when none
+- A single command waits up to 10 seconds for the completion after an ACK (`EC20_STEER_COMPLETION_S`), and says when none
   came. It no longer waits after an inquiry that was answered.
+- `run` no longer replays decisions that queued up behind a slow recall. Only the last one is sent.
 - `doctor` checks the framing in use and prints it with the port.
 - `listen` labels a match `same bytes as ec20-steer --header`.
 - SECURITY.md names an Epiphan address as the contact.

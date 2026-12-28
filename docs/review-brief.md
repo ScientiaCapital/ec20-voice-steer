@@ -20,7 +20,8 @@ without a human and without a tracking processor. It doesn't do that yet. It can
 while the talker stays put ([drift check](drift-check.md)), and
 on the bench the camera refused every recall sent while its Presenter tracking was on. The recall worked once tracking was
 off, and tracking picked the person up again when it was turned back on. That works from software, one command at
-a time, with tracking switched over the REST API and the preset recalled over VISCA. The program doesn't do it in one step yet.
+a time, with tracking switched over the REST API and the preset recalled over VISCA. `--switch-tracking` does it in one step. That
+is tested against a fake camera and not yet run on the bench.
 It also has bench commands for the EC20's VISCA and REST interfaces. [README](../README.md) and [ARCHITECTURE](ARCHITECTURE.md) have the detail.
 
 ## What is shown, and what isn't
@@ -28,6 +29,7 @@ It also has bench commands for the EC20's VISCA and REST interfaces. [README](..
 | Area | State | Evidence |
 |---|---|---|
 | VISCA client | Preset save and recall worked on one bench EC20, firmware 3.6.44, on December 27, 2026, with no header on UDP 1259. UDP 52381 gave no reply | [findings](ec20-visca-findings.md), [test plan T1](test-plan.md) |
+| Tracking switch (`--switch-tracking`) | Works against a fake camera | Unit tests. Not run on an EC20 as one step |
 | Zone router | Works against a fake camera | Unit tests. Not run on an EC20 |
 | Position bridge: engine, regions, calibrate, capture, replay | Works against mock arrays | Unit tests and `ec20-steer run --dry-run` on a scripted scenario |
 | Shure MXA source | Built from Shure's published command strings. Not run on an array | [protocol note](protocol-notes/shure.md) |

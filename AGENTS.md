@@ -74,6 +74,7 @@ uv run ec20-steer --help
 |---|---|
 | `src/ec20_voice_steer/visca.py` | VISCA packets with and without the VISCA over IP header, reply parsing, and the async camera client |
 | `src/ec20_voice_steer/rest.py` | The EC20 HTTP REST API client: tracking, position and presets, signed in with Digest |
+| `src/ec20_voice_steer/tracking.py` | Turns the camera's tracking off for a recall and on again after it, behind `--switch-tracking` |
 | `src/ec20_voice_steer/router.py` | Zone to preset mapping and the debounce |
 | `src/ec20_voice_steer/listener.py` | The fake EC20 behind `ec20-steer listen`: decodes and answers what an array sends |
 | `src/ec20_voice_steer/cli.py` | The `ec20-steer` command, with the key and mic stand-ins for the array |

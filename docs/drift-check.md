@@ -70,6 +70,8 @@ T6 step 14 has its answer: the camera refuses a VISCA recall while Presenter tra
 
 ## Shape of the code, if it is built
 
+Option C is built: `tracking.py`, behind `--switch-tracking` and `camera.switch_tracking`. The drift check itself, options A and B, is not.
+
 - A pure function decides: given the region the talker holds, whether one talker has held it for the dwell time, the latest reading, and that region's window, return "leave it" or "re-assert". It sends nothing, so it is tested the way the engine is, with no camera.
 - The steerer owns the reading and the re-assert, because it is the only part that holds the camera. A dry run has no camera to read, so it can't say whether it would re-assert. It prints that the drift check is on and skipped.
 - The engine still knows nothing about cameras, and it needs two small changes. Today it keeps the current preset, not the current region, and its rate limit counts only the switches it decides itself. It would have to say which region holds the shot, and be told about a re-assert so the rate limit counts it.

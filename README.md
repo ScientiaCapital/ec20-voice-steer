@@ -35,7 +35,7 @@ The recall is a VISCA message. The EC20 docs list Sony VISCA on port 52381, a po
 
 Some arrays, such as the Audio-Technica ATND1061, can send a recall themselves and need no bridge ([recipe](docs/atnd1061-recipe.md)). The ATND1061 sends VISCA over IP to port 52381, so that path depends on why the port gave no reply. That's an open question for Epiphan engineering.
 
-This is a proof of concept. Preset save and recall ran on one bench EC20. Everything else is tested without hardware, against a fake camera and mock arrays, and nothing has run against a real array yet. That camera refused every recall while its Presenter tracking was on, and took them once tracking was off. So correcting a tracking camera means switching tracking off, recalling the preset, and switching tracking on again. That worked with one person, with the commands run one after another, and the program doesn't do it in one step yet. The rest of that question is T7 in the [test plan](docs/test-plan.md). The [review brief](docs/review-brief.md) says what is shown, what isn't, and how to check it in about 15 minutes.
+This is a proof of concept. Preset save and recall ran on one bench EC20. Everything else is tested without hardware, against a fake camera and mock arrays, and nothing has run against a real array yet. That camera refused every recall while its Presenter tracking was on, and took them once tracking was off. So correcting a tracking camera means switching tracking off, recalling the preset, and switching tracking on again. That worked with one person, with the commands run one after another. `--switch-tracking` now does it in one step, tested against a fake camera and not yet on the bench. The rest of that question is T7 in the [test plan](docs/test-plan.md). The [review brief](docs/review-brief.md) says what is shown, what isn't, and how to check it in about 15 minutes.
 
 ## What it tests
 
@@ -95,7 +95,7 @@ uv run ec20-steer recall 1         # the camera should move back
 uv run ec20-steer route            # keys 1 to 9 are zones, 0 is wide, q quits
 ```
 
-`ec20-steer` sends VISCA with no header to UDP 1259. `--header` sends it with the VISCA over IP header to UDP 52381, and `--port N` picks another port. After an ACK, a single command waits up to 5 seconds for the completion (`EC20_STEER_COMPLETION_S`, or `--timeout` if that is longer) and says so when none comes. On the bench, a recall of a preset that wasn't saved got an ACK and no completion. If your `.env` comes from an older copy of `.env.example`, delete its `EC20_STEER_PORT=52381` line, because it overrides the new default.
+`ec20-steer` sends VISCA with no header to UDP 1259. `--header` sends it with the VISCA over IP header to UDP 52381, and `--port N` picks another port. After an ACK, a single command waits up to 10 seconds for the completion (`EC20_STEER_COMPLETION_S`, or `--timeout` if that is longer) and says so when none comes. On the bench, a recall of a preset that wasn't saved got an ACK and no completion. If your `.env` comes from an older copy of `.env.example`, delete its `EC20_STEER_PORT=52381` line, because it overrides the new default.
 
 `save` overwrites a preset on the camera. `route --mic` uses a crude laptop mic level trigger instead of keys, and needs `uv sync --extra mic`. Zones and the debounce are in `src/ec20_voice_steer/zones.default.json`, and `route --config` takes your own file.
 
@@ -108,6 +108,16 @@ uv run ec20-steer rest-position              # read pan, tilt and zoom
 uv run ec20-steer rest-recall 1              # recall a preset over REST
 uv run ec20-steer rest-save 2                # overwrites preset 2, with no undo
 ```
+
+### A camera whose own tracking is on
+
+The bench EC20 refuses a preset recall while its Presenter tracking is on. With `--switch-tracking`, `recall` and `route` read the tracking setting first. If tracking is on, they turn it off, recall the preset, wait for the camera to arrive, and turn tracking on again. If it is off, they leave it off. For `run`, set `camera.switch_tracking: true` in the config file. All three need the REST login in `.env`.
+
+```bash
+uv run ec20-steer recall 1 --switch-tracking
+```
+
+If tracking can't be turned on again, the program says `TRACKING IS STILL OFF` and tries again on the next recall and when it exits. The steps worked one at a time on one bench EC20 with one person in the room. As one command, they are tested against a fake camera only, and nothing is known yet about a room with several people ([T7](docs/test-plan.md)).
 
 To see what a ceiling array sends before it ever reaches the camera, run the laptop as a fake EC20:
 
@@ -202,7 +212,9 @@ The config file holds the source type, the thresholds, and the regions. It holds
 | `source.force_rate` | false | Use `source.rate_ms` even when the array is already reporting at a rate of its own |
 | `source.restore_rate` | true | Put the array's own report rate back when disconnecting, for arrays whose rate setting persists |
 | `source.frame` | at the origin | Where the array is in the room: `offset_x_m`, `offset_y_m`, `rotation_deg`, `flip_x`, `flip_y`, `height_m` |
+| `camera.switch_tracking` | false | Turn the camera's tracking off for each recall and on again after it. Needs the REST login in `.env` |
 | `engine.home_preset` | 0 | The wide shot |
+| `engine.go_home` | true | Go to the wide shot on silence and when more than one person talks. Set it to false for a camera that is tracking, so a pause leaves the camera on the person it follows |
 | `engine.dwell_ms` | 800 | A talker must stay in a new region this long before the shot changes |
 | `engine.hysteresis_m` | 0.3 | A talker stays in their region until this far outside it, for boxes and polygons |
 | `engine.hysteresis_deg` | 5.0 | The same margin for sectors |
@@ -279,7 +291,7 @@ To rebuild the README art after a change, run `python3 scripts/build_readme_art.
 
 ## Status
 
-Proof of concept. Built: the VISCA client, the REST client, the `doctor` preflight, the zone router with its debounce, the key and mic stand-ins, the fake EC20 listener, the position bridge with its decision engine, and the array adapters listed above with their mock arrays, all tested without a network. On December 27, 2026, the VISCA client ran against one bench EC20 (T1 steps 1 to 5, T6 steps 1 to 12 and 19). The defaults come from that run, and presets 1 to 8 were recalled with them on December 28, 2026, with tracking off. With Presenter tracking on, the camera refused the recalls (T6 step 14). The REST client switched tracking and read the position on the same camera (T8). Not yet done: switching tracking around a recall in one step, the zone router or the bridge on a real EC20, and any run against a real array. The Nureva adapter can't sign in yet, and the Yamaha adapter has no parser yet. The bridge recalls a preset when the talker changes region. It doesn't yet notice a camera that has drifted while the talker stays put. Next steps: T2 with the back and forth rows, T7 with a second person, and the rest of T8 on a bench EC20, then an array.
+Proof of concept. Built: the VISCA client, the REST client, the `doctor` preflight, the zone router with its debounce, the key and mic stand-ins, the fake EC20 listener, the position bridge with its decision engine, and the array adapters listed above with their mock arrays, all tested without a network. On December 27, 2026, the VISCA client ran against one bench EC20 (T1 steps 1 to 5, T6 steps 1 to 12 and 19). The defaults come from that run, and presets 1 to 8 were recalled with them on December 28, 2026, with tracking off. With Presenter tracking on, the camera refused the recalls (T6 step 14). The REST client switched tracking and read the position on the same camera (T8). Switching tracking around a recall is built in (`--switch-tracking`) and tested without hardware. Not yet done: that switch on a real EC20, the zone router or the bridge on a real EC20, and any run against a real array. The Nureva adapter can't sign in yet, and the Yamaha adapter has no parser yet. The bridge recalls a preset when the talker changes region. It doesn't yet notice a camera that has drifted while the talker stays put. Next steps: T2 with the back and forth rows, T7 with a second person, and the rest of T8 on a bench EC20, then an array.
 
 ## License
 

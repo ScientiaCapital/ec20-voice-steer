@@ -67,10 +67,18 @@ class SourceConfig(BaseModel):
     frame: RoomFrame = Field(default_factory=RoomFrame)
 
 
+class CameraConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    switch_tracking: bool = False
+    """Turn the camera's own tracking off for each recall and on again after it, over REST. Needs the REST login."""
+
+
 class BridgeConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     source: SourceConfig
+    camera: CameraConfig = Field(default_factory=CameraConfig)
     engine: EngineConfig = Field(default_factory=EngineConfig)
     regions: list[Region] = Field(default_factory=list)
     """May be empty, so `watch` and `calibrate` work in a room that has no regions yet. `run` needs at least one."""
