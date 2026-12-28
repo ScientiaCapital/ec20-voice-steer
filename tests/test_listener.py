@@ -95,7 +95,7 @@ def test_ec20_steers_own_recall_decodes_and_matches() -> None:
     assert (d.framing, d.type_name, d.seq) == ("visca-over-ip", "command", 42)
     assert d.meaning == "preset recall 3 (camera address 1)"
     assert d.notes == ()
-    assert ec20_steer_match(d) == "same bytes as ec20-steer"
+    assert ec20_steer_match(d) == "same bytes as ec20-steer --header"
 
 
 @pytest.mark.parametrize(
@@ -108,7 +108,7 @@ def test_ec20_steers_own_recall_decodes_and_matches() -> None:
     ],
 )
 def test_ec20_steers_other_requests_match(payload_type: int, message: bytes) -> None:
-    assert ec20_steer_match(decode(build_packet(payload_type, message, 4))) == "same bytes as ec20-steer"
+    assert ec20_steer_match(decode(build_packet(payload_type, message, 4))) == "same bytes as ec20-steer --header"
 
 
 def test_different_camera_address_is_a_message_difference() -> None:
@@ -208,7 +208,7 @@ def test_listener_answers_the_sender_and_prints_the_decode() -> None:
     listener.datagram_received(build_packet(CMD, recall_message(3), 1), SENDER)
     assert [addr for _, addr in wire.sent] == [SENDER, SENDER]
     assert "preset recall 3" in lines[0]
-    assert "[same bytes as ec20-steer]" in lines[0]
+    assert "[same bytes as ec20-steer --header]" in lines[0]
     assert "reply: 90 41 ff + 90 51 ff" in lines[0]
 
 
