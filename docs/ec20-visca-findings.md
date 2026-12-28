@@ -29,8 +29,8 @@ The December 27 commands below are as they were run, when `ec20-steer` sent the 
 - While tracking is on, the pan, tilt and zoom controls in the web interface are disabled
   (kb: ec20/ec20-web-interface-overview). The page doesn't say what happens to a preset recall sent over VISCA.
 - The web interface shows a thumbnail of each saved preset, a snapshot from the moment the preset was created that
-  doesn't update (kb: ec20/ec20-web-interface-overview). The bench camera's previews didn't match that. See the last
-  finding below.
+  doesn't update (kb: ec20/ec20-web-interface-overview). The bench camera's previews didn't match that. See the
+  previews finding below.
 - The pages don't list the VISCA messages the EC20 accepts.
 
 ## Findings
@@ -54,6 +54,12 @@ The December 27 commands below are as they were run, when `ec20-steer` sent the 
 | December 28, 2026 | Not read again (3.6.44 on December 27) | None (T7 steps 8 and 12, in part) | After the recall of preset 1, tracking turned on again in the web interface | The person at the bench reported that tracking picked them up right away and followed them from side to side | Proven once, by hand, with one person. The case with a second person in the room hasn't been run |
 | December 28, 2026 | Not read again (3.6.44 on December 27) | None (T1 step 3) | The previews in the web interface's preset list | Presets 1, 2 and 4 showed "No preview". Preset 3 showed a picture of a different place, taken before the camera came to this bench. On December 27 the list held only presets 1 and 2. Presets 5 to 8, saved in the web interface later that day, each showed a picture ("Total 8 / 50"), and 1 to 4 hadn't changed. | Unclear why: ask Epiphan engineering. Until then, don't use the previews to tell presets apart |
 | December 28, 2026 | Not read again (3.6.44 on December 27) | 13 | `ec20-steer recall N` with N = 5 to 8, tracking off, all saved in the web interface. Then 5 and 8 again with `--timeout 15` | Each got ACK, and the position reading then matched no other preset. 6 and 7 completed within the default wait. 5 and 8 completed only with the longer wait | Proven for the numbers up to 8. No completion within the default wait doesn't mean that the recall failed or that the preset isn't saved |
+| December 28, 2026 | Not read again (3.6.44 on December 27) | None (T8 step 1) | `ec20-steer tracking status`, over plain HTTP | Signed in with Digest, and the tracking settings printed, with `mode: tracking`, `startPosition: current` and `startArea: a` | Proven |
+| December 28, 2026 | Not read again (3.6.44 on December 27) | None (T8 steps 2, 11, 12) | `ec20-steer tracking on --mode tracking` and `tracking off` | The Track switch in the web interface followed, and the camera followed a person as Presenter does | Proven for on, off and Presenter. Zone mode not tried |
+| December 28, 2026 | Not read again (3.6.44 on December 27) | None (T8 step 3) | `ec20-steer rest-position` at presets 1 to 8 | The pan, tilt and zoom readings differ between presets, and presets 1 and 8 read the same on a second visit. The VISCA pan and tilt readings are about 14.4 times larger | Proven that it can tell presets apart. The units: ask Epiphan engineering |
+| December 28, 2026 | Not read again (3.6.44 on December 27) | None (T8 step 13) | `ec20-steer rest-recall 2` while Presenter tracking was following one person | HTTP 200, a brief zoom change, then tracking carried on following the person | Proven that HTTP 200 doesn't mean the camera goes to the preset. Whether that is intended: ask Epiphan engineering |
+| December 28, 2026 | Not read again (3.6.44 on December 27) | None (T8 step 13) | `ec20-steer rest-recall 2` with tracking on and nobody being followed | HTTP 200, and the camera went slowly to preset 2's pan and tilt. The zoom reading ended at 3570, where a VISCA recall of the same preset reads 0 | Unclear why the zoom differs. Running it again with tracking off would settle whether tracking is the cause |
+| December 28, 2026 | Not read again (3.6.44 on December 27) | None (T8 step 14) | `tracking off`, `recall N` (VISCA), `tracking on`, with N = 1 to 8 | The first recall right after `tracking off` got `ERROR 906041ff` every time, and the next try was accepted. Each pan and tilt reading matched its preset. On preset 1, tracking then picked up the person in the shot | Proven with one person. A sender has to try again after switching tracking off |
 
 Status is one of: proven, not supported, or unclear (say what would settle it).
 
@@ -64,14 +70,15 @@ Status is one of: proven, not supported, or unclear (say what would settle it).
 - Epiphan's published [EC20 REST API spec](https://epiphan-video.github.io/pearl_api_swagger_ui/?product=EC20), v1, lists, with HTTP Digest sign-in and string values
   in the JSON bodies: tracking on and off and the tracking mode (`POST /ai/param`), a pan, tilt and zoom read
   (`GET /movement/current-position`), and preset recall and save (`POST /presets/recall` and `/presets/save`, 0 to
-  254). Nothing in it has run on a camera here. Its `mode` values are `tracking` and `zone`, where the web interface
-  says Presenter and Zone (kb: ec20/ec20-auto-tracking-in-the-web-interface), and its examples disagree on the tracking start position and the start area letter. T8 tests each call. It doesn't say what a recall does while tracking is on.
+  254). The findings above say which of these ran on the bench camera. `/presets/save` hasn't. Its `mode` values are `tracking` and `zone`, where the web interface
+  says Presenter and Zone (kb: ec20/ec20-auto-tracking-in-the-web-interface), and its examples disagree on the tracking start position and the start area letter. It doesn't say what a recall does while tracking is on.
 - The standard Sony preset recall, `81 01 04 3F 02 pp FF`, is what `ec20-steer` sends. No Epiphan page documents
   it for the EC20. In T6 step 5 it moved the bench camera over UDP 1259 with no header.
 
 ## Still open
 
-T6 steps 15, 17 and 18 and all of T8. Also open: why UDP 52381 gave no reply, whether headerless VISCA on UDP 1259 and TCP
+T6 steps 15, 17 and 18, T8 steps 4 to 10 and 15, and T8 step 14 with `rest-recall`. Also open: why UDP 52381 gave no reply, whether headerless VISCA on UDP 1259 and TCP
 5678 is the intended third-party interface, whether a preset recall works over TCP,
-whether refusing a recall while tracking is on is intended, what Zone mode does with a recall, and why the preset
+whether refusing a recall while tracking is on is intended, why a REST recall that tracking overrides still answers
+HTTP 200, what Zone mode does with a recall, and why the preset
 previews are missing or wrong.

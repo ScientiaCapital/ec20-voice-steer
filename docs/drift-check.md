@@ -15,7 +15,7 @@ Documented:
 - In Presenter mode the tracking start position can be the current location or a saved preset. With a preset, the camera returns to it when the target is lost for longer than the Target Retention Time (kb: ec20/ec20-auto-tracking-in-the-web-interface).
 - No kb.epiphan.com page says what a preset recall does while tracking is on.
 
-Published by Epiphan, not run here ([EC20 REST API spec](https://epiphan-video.github.io/pearl_api_swagger_ui/?product=EC20), v1):
+Published by Epiphan, and run on the bench EC20 (T8) ([EC20 REST API spec](https://epiphan-video.github.io/pearl_api_swagger_ui/?product=EC20), v1):
 
 - `GET /movement/current-position` returns pan, tilt and zoom as integers. The spec gives no units.
 - `POST /presets/recall` recalls a preset, and `POST /ai/param` switches tracking on and off.
@@ -25,14 +25,16 @@ Seen on one bench EC20, firmware 3.6.44 when last read, on December 27 and 28, 2
 - The camera answers the VISCA position inquiry, and the pan and tilt reading differed between two presets and repeated when the camera came back (T6 steps 8 and 8a). The reading carries no zoom.
 - With Presenter tracking on, the camera refused every VISCA recall with an error, and tracking carried on (T6 step 14). So options A and B below can't work with a plain VISCA recall.
 - The VISCA position inquiry answers while tracking moves the camera, and the reading follows (T6 step 14).
-- With tracking turned off, a recall worked and held (T6 step 16). When tracking was turned on again it picked up the person in the recalled shot (T7 steps 8 and 12, in part). That was by hand, once, with one person, which is option C.
+- With tracking turned off, a recall worked and held (T6 step 16). When tracking was turned on again it picked up the person in the recalled shot (T7 steps 8 and 12, in part). That is option C. It worked by hand and from software, with one person (T8 step 14).
+- A REST recall answers HTTP 200 while Presenter tracking follows someone, and tracking keeps the camera (T8 step 13). So a REST recall doesn't replace option C.
+- The REST position reading differs between presets, repeats, and changed as the camera followed a person (T8 steps 3 and 13).
 
 Unknown until the bench runs:
 
 - Whether the failure can be reproduced at all (T7 step 9).
-- Whether tracking starts on the right person after option C when someone else is in the room (T7 step 12), and whether REST can switch tracking on this camera (T8 steps 11, 12 and 14).
-- What a recall does in Zone mode (T7 step 5), and whether a REST recall is refused too (T8 step 13).
-- Whether the REST position reading differs between two shots and repeats for the same shot (T8 step 3), whether it follows the camera (T8 step 4), and whether it differs when the camera is on the wrong person (T8 step 15).
+- Whether tracking starts on the right person after option C when someone else is in the room (T7 step 12).
+- What a recall does in Zone mode (T7 step 5).
+- Whether the REST position reading follows a move made in the web interface (T8 step 4), and whether it differs when the camera is on the wrong person (T8 step 15).
 - Whether the VISCA position reading differs when the camera is on the wrong person (T7 step 13).
 
 ## What "drifted" means
@@ -64,7 +66,7 @@ Option A is the one to aim for, because it is the only one that acts when the ca
 | T6 steps 8 and 8a, T7 step 13: the VISCA inquiry carries a position that differs between shots and repeats | Option A can use VISCA, with no REST login needed |
 | Neither reading is usable | Option B, or nothing |
 
-T6 step 14 has its answer: the camera refuses a VISCA recall while Presenter tracking is on, so the correction needs option C. T7 step 12 with a second person comes next, then T8, which says whether REST can switch tracking.
+T6 step 14 has its answer: the camera refuses a VISCA recall while Presenter tracking is on, so the correction needs option C. REST can switch tracking on this camera (T8 steps 12 and 14). T7 step 12 with a second person comes next.
 
 ## Shape of the code, if it is built
 

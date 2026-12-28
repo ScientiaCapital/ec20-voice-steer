@@ -8,7 +8,7 @@ says what was tested and how.
 
 ### Added
 - EC20 REST client and the `tracking`, `rest-position`, `rest-recall` and `rest-save` commands, with the camera
-  login in `.env`. Written from Epiphan's EC20 REST API spec, so each call is a bench test (T8).
+  login in `.env`. Written from Epiphan's EC20 REST API spec, and partly run on one bench EC20 (T8).
 - `ec20-steer doctor`, a read-only preflight for the camera, the REST login and the array's port.
 - Site tester guide for the AV person at a test site, and a troubleshooting page.
 - Issue templates for bug reports and bench results.
@@ -28,7 +28,8 @@ says what was tested and how.
 
 ### Tested
 - On one bench EC20 on December 28, 2026: presets 1 to 8 have the same numbers over VISCA and in the web interface, and the
-  camera refuses a recall while its Presenter tracking is on.
+  camera refuses a recall while its Presenter tracking is on. The REST API switches tracking, and tracking off, recall,
+  tracking on worked with one person.
 - Unit tests with no network. The REST client runs against a fake camera that issues a real Digest challenge.
 
 ### Changed

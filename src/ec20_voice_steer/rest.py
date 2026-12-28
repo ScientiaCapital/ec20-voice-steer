@@ -2,8 +2,8 @@
 
 The endpoints come from Epiphan's published EC20 REST API spec, v1:
 https://epiphan-video.github.io/pearl_api_swagger_ui/?product=EC20
-Nothing in it has run on a camera yet, so each call here is a bench test until a run confirms it
-(docs/test-plan.md T8). The API
+All but `save_preset` have run on one bench EC20, over plain HTTP (docs/test-plan.md T8). A recall answers HTTP 200 even
+when the camera's tracking then keeps the camera, so a 200 isn't proof that it moved. The API
 signs in with HTTP Digest (MD5) using the camera's administrator login, and every value in a request body is a JSON
 string, not a number or a boolean.
 
@@ -25,7 +25,7 @@ from ec20_voice_steer.visca import MAX_PRESET
 
 BASE_PATH = "/api/v1"
 TRACKING_MODES = ("tracking", "zone")
-"""The `mode` values the spec lists. Which is Presenter and which is Zone on the camera is a bench question."""
+"""The `mode` values the spec lists. On the bench EC20 `tracking` is Presenter. `zone` hasn't been tried."""
 
 
 class RestError(Exception):

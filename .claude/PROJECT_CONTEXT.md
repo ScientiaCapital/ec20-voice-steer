@@ -50,8 +50,10 @@ EC20 directly? That path is still here (`route`, `listen`, T4 and `docs/atnd1061
 - Is an ACK with no completion the designed reply for a preset that isn't saved? (T6 steps 6 and 10 to 12)
 - Why are preset previews missing or wrong in the web interface? Presets 1, 2 and 4 have none, and 3 shows a picture from
   before the camera came to the bench. Presets 5 to 8, saved later in the web interface, do show one. (T1 step 3, findings)
-- Is the camera meant to refuse a recall while Presenter tracking is on (`906041ff`), and how should a third party switch
-  tracking around a recall? (T6 step 14)
+- Is the camera meant to refuse a recall while Presenter tracking is on (`906041ff`), and is `POST /ai/param` the right way for
+  a third party to switch tracking around a recall? (T6 step 14, T8 step 14)
+- Is HTTP 200 meant to be the reply to a REST recall that tracking overrides, and what units is the REST position in?
+  (T8 steps 3 and 13)
 - Is the debounce-drop behavior acceptable for two talkers trading short lines? (T2 back and forth rows)
 - After tracking off, recall, tracking on, does tracking pick the right person when someone else is in the room, and can
   the camera's position be read well enough to tell that it has drifted? (T7, T8 steps 3 and 13 to 15)
@@ -64,9 +66,11 @@ shown on its Device Info page. `ec20-steer` now defaults to what that camera ans
 5 seconds for a completion. `--header` is the old form. On December 28, 2026, `version`, `doctor`, `recall 2` and
 `recall 1` worked with the new defaults on the same camera, with tracking off. Later that day T1 step 6 and T6 steps 13,
 14 and 16 ran: preset numbers match the web interface, the camera refused every recall while Presenter tracking was on,
-and turning tracking off, recalling, and turning it on again worked by hand with one person. Results are in `docs/test-plan.md` and
+and turning tracking off, recalling, and turning it on again worked by hand with one person. Then T8 steps 1, 3, 12 and 13 ran, and 2, 11 and 14 in part: REST switches tracking and
+reads the position, a REST recall answers HTTP 200 but tracking keeps the camera, and tracking off, `recall`, tracking on
+works from software on presets 1 to 8. The first recall right after tracking goes off is refused, and the next is taken. Results are in `docs/test-plan.md` and
 `docs/ec20-visca-findings.md`. Everything else is tested without a network, against a fake camera and mock arrays. Not
-run yet: T2, T3, T7 with a second person or in Zone mode, T8, the bridge on a real EC20, and any real array. The bench team in
+run yet: T2, T3, T7 with a second person or in Zone mode, the rest of T8, the bridge on a real EC20, and any real array. The bench team in
 `.claude/agents/` runs each test (see `CLAUDE.md`).
 
 The review polish pull requests merged on December 28, 2026. The maintainer waived the second review for them and for
@@ -81,9 +85,8 @@ Epiphan publishes the EC20 REST API spec, v1, at
 https://epiphan-video.github.io/pearl_api_swagger_ui/?product=EC20 (the API tab of the EC20 support page). It
 lists, with HTTP Digest sign-in and string values in the JSON bodies: tracking on and off and the tracking mode
 (`POST /ai/param`), a pan, tilt and zoom read (`GET /movement/current-position`), and preset recall and save
-(`POST /presets/recall` and `/presets/save`). Nothing in it has run on a camera here, so every row is a bench test
-until a run confirms it. Its `mode` values are `tracking` and `zone`. Its examples disagree on the tracking start
-position and the start area letter, so read `GET /ai/param` on the bench camera before writing to it. It doesn't
+(`POST /presets/recall` and `/presets/save`). All but the save have run on the bench camera. Its `mode` values are `tracking` and `zone`. Its examples disagree on the tracking start
+position and the start area letter (the bench camera reports `current` and `a`), so read `GET /ai/param` on the bench camera before writing to it. It doesn't
 say what a recall does while tracking is on. It also lists a call that selects which person Presenter tracking
 follows and a lost-target timeout, which nothing here uses yet.
 
@@ -97,8 +100,8 @@ Start here, in order:
    `docs/ec20-visca-findings.md`, with the date and the firmware version and no addresses or room names.
 4. T6 step 15, then T7. A plain recall is refused in Presenter mode, so step 12, with a second person, decides whether
    switching tracking around the recall corrects it, and step 13 decides whether the bridge can tell that the camera has drifted.
-5. T8. Steps 1 to 5 are part of gate 1. Steps 11 and 12 show whether tracking can be switched from software, and
-   steps 13 to 15 answer the same tracking questions over REST.
+5. The rest of T8: steps 2 and 4 to 10, step 11 in Zone mode, step 14 with `rest-recall`, and
+   step 15. Steps 1 to 5 are part of gate 1.
 6. T3 with the Pearl Mini as the source check.
 7. With those results, pick an option in `docs/drift-check.md`, or file the note if the failure can't be
    reproduced.
