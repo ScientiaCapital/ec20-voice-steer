@@ -7,7 +7,7 @@ changes a device without approval, or puts a camera address or a customer name i
 
 ## Report a problem
 
-Use GitHub private vulnerability reporting (the Security tab of this repository), or email support@epiphan.com.
+Use GitHub private vulnerability reporting (the Security tab of this repository), or email tkipper@epiphan.com.
 Don't put a camera address, a stream key or device details in an issue or a PR.
 
 Problems in Epiphan products, Epiphan Edge, or the Epiphan MCP server go to the owning Epiphan team.

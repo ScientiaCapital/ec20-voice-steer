@@ -17,7 +17,7 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
 ]
-authors = [{ name = "Epiphan Systems Inc.", email = "support@epiphan.com" }]
+authors = [{ name = "Epiphan Systems Inc.", email = "tkipper@epiphan.com" }]
 requires-python = ">=3.12"
 dependencies = [
     "httpx>=0.29.0",
