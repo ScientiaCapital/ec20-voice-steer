@@ -27,14 +27,14 @@ Seen on one bench EC20, firmware 3.6.44 when last read, on December 27 and 28, 2
 - The VISCA position inquiry answers while tracking moves the camera, and the reading follows (T6 step 14).
 - With tracking turned off, a recall worked and held (T6 step 16). When tracking was turned on again it picked up the person in the recalled shot (T7 steps 8 and 12, in part). That is option C. It worked by hand and from software, with one person (T8 step 14).
 - A REST recall answers HTTP 200 while Presenter tracking follows someone, and tracking keeps the camera (T8 step 13). So a REST recall doesn't replace option C.
-- The REST position reading differs between presets, repeats, and follows the camera while it tracks (T8 steps 3 and 13).
+- The REST position reading differs between presets, repeats, and changed as the camera followed a person (T8 steps 3 and 13).
 
 Unknown until the bench runs:
 
 - Whether the failure can be reproduced at all (T7 step 9).
 - Whether tracking starts on the right person after option C when someone else is in the room (T7 step 12).
 - What a recall does in Zone mode (T7 step 5).
-- Whether the REST position reading differs between two shots and repeats for the same shot (T8 step 3), whether it follows the camera (T8 step 4), and whether it differs when the camera is on the wrong person (T8 step 15).
+- Whether the REST position reading follows a move made in the web interface (T8 step 4), and whether it differs when the camera is on the wrong person (T8 step 15).
 - Whether the VISCA position reading differs when the camera is on the wrong person (T7 step 13).
 
 ## What "drifted" means

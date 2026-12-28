@@ -66,7 +66,7 @@ shown on its Device Info page. `ec20-steer` now defaults to what that camera ans
 5 seconds for a completion. `--header` is the old form. On December 28, 2026, `version`, `doctor`, `recall 2` and
 `recall 1` worked with the new defaults on the same camera, with tracking off. Later that day T1 step 6 and T6 steps 13,
 14 and 16 ran: preset numbers match the web interface, the camera refused every recall while Presenter tracking was on,
-and turning tracking off, recalling, and turning it on again worked by hand with one person. Then T8 steps 1, 3 and 12 to 14 ran, and 2 and 11 in part: REST switches tracking and
+and turning tracking off, recalling, and turning it on again worked by hand with one person. Then T8 steps 1, 3, 12 and 13 ran, and 2, 11 and 14 in part: REST switches tracking and
 reads the position, a REST recall answers HTTP 200 but tracking keeps the camera, and tracking off, `recall`, tracking on
 works from software on presets 1 to 8. The first recall right after tracking goes off is refused, and the next is taken. Results are in `docs/test-plan.md` and
 `docs/ec20-visca-findings.md`. Everything else is tested without a network, against a fake camera and mock arrays. Not
@@ -100,7 +100,8 @@ Start here, in order:
    `docs/ec20-visca-findings.md`, with the date and the firmware version and no addresses or room names.
 4. T6 step 15, then T7. A plain recall is refused in Presenter mode, so step 12, with a second person, decides whether
    switching tracking around the recall corrects it, and step 13 decides whether the bridge can tell that the camera has drifted.
-5. The rest of T8: steps 2 and 4 to 10, step 11 in Zone mode, and step 15. Steps 1 to 5 are part of gate 1.
+5. The rest of T8: steps 2 and 4 to 10, step 11 in Zone mode, step 14 with `rest-recall`, and
+   step 15. Steps 1 to 5 are part of gate 1.
 6. T3 with the Pearl Mini as the source check.
 7. With those results, pick an option in `docs/drift-check.md`, or file the note if the failure can't be
    reproduced.

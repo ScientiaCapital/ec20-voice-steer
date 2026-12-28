@@ -99,7 +99,7 @@ Pearl Mini takes SRT, RTSP and NDI|HX network video inputs (pearl-family/network
 
 ## Bench tests
 
-These are in [the test plan](test-plan.md). T1 and T6 steps 1 to 14, 16 and 19 ran on one bench EC20, and T7 steps 8 and 12 in part. So did T8 steps 1, 3 and 12 to 14, and steps 2 and 11 in part. The rest haven't run.
+These are in [the test plan](test-plan.md). T1 and T6 steps 1 to 14, 16 and 19 ran on one bench EC20, and T7 steps 8 and 12 in part. So did T8 steps 1, 3, 12 and 13, and steps 2, 11 and 14 in part. The rest haven't run.
 
 - T1: The EC20 replies to the version inquiry and moves on a preset recall from the laptop.
 - T2: Zone routing, including two talkers going back and forth faster and slower than the debounce.

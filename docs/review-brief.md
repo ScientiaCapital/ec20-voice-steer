@@ -19,8 +19,8 @@ when the talker moves to a new region. The aim is to put a camera whose own trac
 without a human and without a tracking processor. It doesn't do that yet. It can't notice that the camera has drifted
 while the talker stays put ([drift check](drift-check.md)), and
 on the bench the camera refused every recall sent while its Presenter tracking was on. The recall worked once tracking was
-off, and tracking picked the person up again when it was turned back on. That works over the
-REST API, one command at a time. The program doesn't do it in one step yet.
+off, and tracking picked the person up again when it was turned back on. That works from software, one command at
+a time, with tracking switched over the REST API and the preset recalled over VISCA. The program doesn't do it in one step yet.
 It also has bench commands for the EC20's VISCA and REST interfaces. [README](../README.md) and [ARCHITECTURE](ARCHITECTURE.md) have the detail.
 
 ## What is shown, and what isn't
@@ -34,7 +34,7 @@ It also has bench commands for the EC20's VISCA and REST interfaces. [README](..
 | Sennheiser, Nureva, Yamaha sources | Partly built. Not run on an array | [protocol notes](protocol-notes/) |
 | EC20 REST client | Built from Epiphan's published [EC20 REST API spec](https://epiphan-video.github.io/pearl_api_swagger_ui/?product=EC20). Switching tracking, reading the position and recalling ran on one bench EC20. Saving a preset, Zone mode and HTTPS didn't | [test plan T8](test-plan.md), [findings](ec20-visca-findings.md) |
 | What the EC20 does with each VISCA message | Partly known: T6 steps 1 to 14, 16 and 19 ran on one bench EC20 | [test plan T6](test-plan.md), [findings](ec20-visca-findings.md) |
-| Whether a recall holds while the camera's tracking is on | It doesn't in Presenter mode: the camera answers `ERROR 906041ff` and tracking carries on. Turning tracking off, recalling, and turning it on again worked with one person, by hand and over the REST API. Zone mode and a second person in the room haven't been tried | [test plan T6 and T7](test-plan.md), [findings](ec20-visca-findings.md) |
+| Whether a recall holds while the camera's tracking is on | It doesn't in Presenter mode: the camera answers `ERROR 906041ff` and tracking carries on. Turning tracking off, recalling, and turning it on again worked with one person, by hand and with tracking switched over the REST API. Zone mode and a second person in the room haven't been tried | [test plan T6 and T7](test-plan.md), [findings](ec20-visca-findings.md) |
 
 One bench EC20 has been tested. The position bridge and the zone router haven't run
 against a real EC20, and nothing has run against a real array. The defaults (no header, UDP 1259) come from the
