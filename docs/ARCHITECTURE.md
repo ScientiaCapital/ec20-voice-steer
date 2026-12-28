@@ -1,6 +1,6 @@
 # Architecture
 
-This page records what's verified about the EC20 side, what's a bench test, and what's unknown. The Epiphan facts come from kb.epiphan.com, read on 2026-11-05, with the page id beside each one. Nothing here comes from memory.
+This page records what's verified about the EC20 side, what's a bench test, and what's unknown. The Epiphan facts come from kb.epiphan.com, read on 2026-11-05, with the page id beside each one. The bench results are from December 27, 2026, and are in the [findings](ec20-visca-findings.md). Nothing here comes from memory.
 
 ## The idea
 
@@ -44,7 +44,7 @@ This path hasn't run against a real array or a real EC20. The VISCA client it us
 
 ## Verified
 
-- The EC20 takes Sony VISCA on port 52381, and the port can't be changed (ec20/ec20-network-settings).
+- The EC20 docs list Sony VISCA on port 52381, a port that can't be changed (ec20/ec20-network-settings). The bench EC20 gave no reply on UDP 52381.
 - VISCA over IP is one of the EC20's network control interfaces, along with the REST API, NDI, ONVIF, and the browser interface (ec20/ec20-technical-specifications).
 - Presets max is 255 (ec20/ec20-technical-specifications). `ec20-steer` accepts 0 to 254, because 0xFF ends a VISCA message and can't be a preset number in one byte.
 - Auto tracking has a Zone mode that calls a preset when the target enters one of up to four zones (ec20/ec20-auto-tracking-in-the-web-interface). That's video-based, and this repo tests the audio-based route.
@@ -54,7 +54,7 @@ This path hasn't run against a real array or a real EC20. The VISCA client it us
 
 By default each datagram is the VISCA message alone, sent to UDP 1259. With `--header` it is an 8-byte header and the message, sent to UDP 52381. The header is the payload type (`0x0100` command, `0x0110` inquiry, `0x0200` control), the payload length, and a sequence number, all big-endian. Preset recall for camera address 1 is `81 01 04 3F 02 pp FF`, and preset save is `81 01 04 3F 01 pp FF`. The Epiphan pages confirm port 52381 and that VISCA over IP is supported. On December 27, 2026, one bench EC20 (firmware 3.6.44) answered the headerless form on UDP 1259 and gave no reply on UDP 52381 ([findings](ec20-visca-findings.md)).
 
-A headerless message carries no sequence number. The client drops replies that were already waiting when it sends, and completions of an earlier command. An ACK or an error that arrives after its command timed out can still be taken for the reply to the next one.
+A headerless message carries no sequence number. The client drops replies that were already waiting when it sends, and any completion that comes before the ACK. An ACK or an error that arrives after its command timed out can still be taken for the reply to the next one.
 
 ## Bench tests
 

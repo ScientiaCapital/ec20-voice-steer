@@ -57,7 +57,7 @@ Each row is written out in the [test plan](docs/test-plan.md), with a place for 
   </picture>
 </p>
 
-The laptop stand-in sends the standard Sony preset recall with no header, to UDP 1259. An array such as the ATND1061 sends its recall as VISCA over IP to port 52381 instead, so a pass with the laptop doesn't carry over to that array by itself. T4 tests a real one. Pearl Mini takes the EC20 in as a network source and records, and Epiphan Edge gives remote access to that recording. Neither step needs code.
+The laptop stand-in sends the standard Sony preset recall with no header, to UDP 1259. An array such as the ATND1061 sends its recall as VISCA over IP to port 52381 instead ([recipe](docs/atnd1061-recipe.md), from Audio-Technica's manual), so a pass with the laptop doesn't carry over to that array by itself. T4 tests a real one. Pearl Mini takes the EC20 in as a network source and records, and Epiphan Edge gives remote access to that recording. Neither step needs code.
 
 The EC20 also takes Dante audio in, two channels (one stereo pair), and has no Dante output ([EC20 feature list](https://kb.epiphan.com/ec20/ec20-feature-list)). Pearl Nano takes one RTSP or SRT source at a time, with audio embedded. T5 tests whether one array can both steer the camera and feed the room audio through it to a Pearl Nano, with no Dante adapter in the rack.
 
@@ -80,7 +80,7 @@ uv run ec20-steer recall 1         # the camera should move back
 uv run ec20-steer route            # keys 1 to 9 are zones, 0 is wide, q quits
 ```
 
-`ec20-steer` sends VISCA with no header to UDP 1259. `--header` sends it with the VISCA over IP header to UDP 52381, and `--port N` picks another port. After an ACK, a single command waits up to 5 seconds for the completion (`EC20_STEER_COMPLETION_S`) and says so when none comes. On the bench, a recall of a preset that wasn't saved got an ACK and no completion. If your `.env` comes from an older copy of `.env.example`, delete its `EC20_STEER_PORT=52381` line, because it overrides the new default.
+`ec20-steer` sends VISCA with no header to UDP 1259. `--header` sends it with the VISCA over IP header to UDP 52381, and `--port N` picks another port. After an ACK, a single command waits up to 5 seconds for the completion (`EC20_STEER_COMPLETION_S`, or `--timeout` if that is longer) and says so when none comes. On the bench, a recall of a preset that wasn't saved got an ACK and no completion. If your `.env` comes from an older copy of `.env.example`, delete its `EC20_STEER_PORT=52381` line, because it overrides the new default.
 
 `save` overwrites a preset on the camera. `route --mic` uses a crude laptop mic level trigger instead of keys, and needs `uv sync --extra mic`. Zones and the debounce are in `src/ec20_voice_steer/zones.default.json`, and `route --config` takes your own file.
 
@@ -102,7 +102,7 @@ uv run ec20-steer listen           # decode each VISCA packet on UDP 52381, answ
 
 Point the array's camera control target at the laptop. Each packet is printed and decoded, flagged when it has no VISCA over IP header, an unrecognized message, or a sequence jump, and compared byte for byte with what `ec20-steer --header` sends. The listener plays the documented port, so it answers VISCA over IP only. It decodes a packet with no header and doesn't answer it. The listener answers only requests it recognizes, and each line says what it sent back. `listen --no-reply` decodes without answering, and `listen --port N` picks another port. `listen` reads nothing from `.env` and sends nothing to a camera. By default it binds 127.0.0.1, so only this machine can reach it. To hear an array, pass `listen --bind` with the laptop's bench network address (or `0.0.0.0` for every interface). It then answers any sender that can reach that address, so run it on the bench network, from the repo root so `docs/run.log` stays gitignored.
 
-The camera address must be one IP address, not a host name. Multicast, broadcast and unspecified addresses are refused. A public (non-private) address is refused unless you pass `--allow-public`. With `--header`, each reply is matched to its request by sequence number, and a reply with another number is dropped. Without the header there is no sequence number. The program then drops replies that were already waiting and completions of an earlier command, but an ACK or an error that arrives after its command timed out can be taken for the reply to the next one.
+The camera address must be one IP address, not a host name. Multicast, broadcast and unspecified addresses are refused. A public (non-private) address is refused unless you pass `--allow-public`. With `--header`, each reply is matched to its request by sequence number, and a reply with another number is dropped. Without the header there is no sequence number. The program then drops replies that were already waiting and any completion that comes before the ACK, but an ACK or an error that arrives after its command timed out can be taken for the reply to the next one.
 
 To work on the code without a camera:
 

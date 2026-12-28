@@ -21,7 +21,8 @@ drawing. This repo tests whether the EC20's existing VISCA preset path is enough
 - Preset numbers are limited to 0 to 254, because 0xFF ends a VISCA message.
 
 ## Verified facts (kb.epiphan.com, checked 2026-11-05)
-- The EC20 takes Sony VISCA on port 52381, and that port can't be changed (ec20/ec20-network-settings).
+- The EC20 docs list Sony VISCA on port 52381, a port that can't be changed (ec20/ec20-network-settings). The bench
+  EC20 gave no reply there over UDP.
 - Network control: REST API, VISCA over IP, NDI, ONVIF, and the browser interface (ec20/ec20-technical-specifications).
 - Presets max is 255 (ec20/ec20-technical-specifications). The web interface shows saved presets out of a maximum,
   for example "Total 3 / 50" (ec20/ec20-web-interface-overview). The Q-SYS plugin exposes presets 0 to 11

@@ -6,6 +6,8 @@ evidence: the command that was run and the reply, copied from the run. The quest
 
 The first run was on December 27, 2026, against one bench EC20. Each finding is what that camera did on that day. The laptop and the camera were on the same subnet with no VPN, the camera's web interface loaded from the laptop, and tracking was off throughout.
 
+The commands below are as they were run, when `ec20-steer` sent the VISCA over IP header to UDP 52381 by default. It now sends no header to UDP 1259. To repeat a command shown without `--raw`, add `--header`. To repeat `--raw version`, add `--port 52381`.
+
 ## Rules for this page
 
 - A finding is something a run showed. A guess, or a report from somewhere else, goes under "Reported elsewhere"

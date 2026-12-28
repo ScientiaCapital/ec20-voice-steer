@@ -22,7 +22,7 @@ says what was tested and how.
 - The mock arrays no longer print a traceback when a client quits without closing the connection.
 
 ### Tested
-- 553 unit tests, no network. The REST client runs against a fake camera that issues a real Digest challenge.
+- 554 unit tests, no network. The REST client runs against a fake camera that issues a real Digest challenge.
 
 ### Changed
 - `ec20-steer` sends VISCA with no header to UDP 1259 by default, the form one bench EC20 (firmware 3.6.44) answered on

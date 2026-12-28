@@ -10,7 +10,7 @@ Those runs used the old defaults: the VISCA over IP header, UDP 52381, and a 1 s
 
 | Step | Command | Expected | Result | Notes |
 |---|---|---|---|---|
-| 1 | `uv run ec20-steer version` | ACK or completion, not a timeout | No reply (timeout) on the default port and framing. `COMPLETION 90500052ff` with `--raw --port 1259` | Confirms UDP 52381 is open. On this bench it gave no reply: 3 runs, timeout at 1001 ms, and `doctor` reported the same. `--raw version` on 52381 (2 runs) and `--port 1259 version` with the header also got no reply. `--raw --port 1259`: completion after 6 ms, and 11 ms on a later run |
+| 1 | `uv run ec20-steer version` | ACK or completion, not a timeout | No reply (timeout) on the default port and framing. `COMPLETION 90500052ff` with `--raw --port 1259` | Meant to confirm that UDP 52381 is open. On this bench it gave no reply: 3 runs, timeout at 1001 ms, and `doctor` reported the same. `--raw version` on 52381 (2 runs) and `--port 1259 version` with the header also got no reply. `--raw --port 1259`: completion after 6 ms, and 11 ms on a later run |
 | 2 | `uv run ec20-steer save 1` at position A | ACK | `ACK 9041ff`, then `COMPLETION 9051ff` | `--raw --port 1259`. ACK after 11 ms. Preset 1 then showed in the web interface's preset list |
 | 3 | Move the camera in the web interface, then `uv run ec20-steer save 2` | ACK | `ACK 9042ff`, then `COMPLETION 9052ff` | `--raw --port 1259`. ACK after 12 ms. A first `save 2` before the camera was moved also got ACK (`9041ff`, 11 ms) and completion (`9051ff`), so both presets held one position until this run. The web interface showed "Total 2 / 50", presets 1 and 2, each with "No preview", and Call moved the camera to the saved positions |
 | 4 | `uv run ec20-steer recall 1` | The camera returns to A | The camera returned to A (seen at the bench). ACK, and a completion when the wait was long enough | `--raw --port 1259`. Already on A: `ACK 9042ff` (10 ms), `COMPLETION 9052ff`, no movement. After moving away, default wait: `ACK 9042ff` (11 ms), no completion within 1 s. With `--timeout 5`: `ACK 9041ff` (4 ms), `COMPLETION 9051ff`. Move not timed. The default wait is shorter than a recall that has to travel, so the lead may want an issue to lengthen it |
@@ -40,7 +40,7 @@ Run `uv run ec20-steer route`. Each recall is appended to `docs/run.log`, which 
 
 ## T4: A real ATND1061DAN (when one is available)
 
-Check the array against the laptop first, so nothing moves until its packets look right. The EC20 takes Sony VISCA on UDP 52381, and the port can't be changed (kb: ec20/ec20-network-settings). The bench EC20 gave no reply there on December 27, 2026 (T1 step 1), so run `ec20-steer --header version` against the camera before moving the array to it.
+Check the array against the laptop first, so nothing moves until its packets look right. The EC20 docs list Sony VISCA on port 52381, a port that can't be changed (kb: ec20/ec20-network-settings). The bench EC20 gave no reply there over UDP on December 27, 2026 (T1 step 1), so run `ec20-steer --header version` against the camera before moving the array to it.
 
 | Step | Expected | Result |
 |---|---|---|
@@ -91,8 +91,8 @@ The defaults have changed since that run (see T1). To repeat step 1 as it ran, u
 
 | Step | Command | Expected | Result | Notes |
 |---|---|---|---|---|
-| 1 | `uv run ec20-steer version` | A reply. Note ACK, completion, or both, and the raw hex | No reply (timeout) | The framing `ec20-steer` has always used, on UDP 52381. Same run as T1 step 1: timeout at 1001 ms. With the header on UDP 1259 (`--port 1259`) there was no reply either |
-| 2 | `uv run ec20-steer --raw version` | Unknown. A reply means the EC20 accepts VISCA with no VISCA over IP header on UDP 52381 | No reply (timeout) on UDP 52381 | Run twice. With `--port 1259` the headerless form answered `COMPLETION 90500052ff`, and it was the only UDP form that answered |
+| 1 | `uv run ec20-steer version` | A reply. Note ACK, completion, or both, and the raw hex | No reply (timeout) | The default framing at the time, on UDP 52381. Now `--header version`. Same run as T1 step 1: timeout at 1001 ms. With the header on UDP 1259 (`--port 1259`) there was no reply either |
+| 2 | `uv run ec20-steer --raw version` | Unknown. A reply means the EC20 accepts VISCA with no VISCA over IP header on UDP 52381 | No reply (timeout) on UDP 52381 | Run twice. Now `--raw --port 52381 version`. With `--port 1259` the headerless form answered `COMPLETION 90500052ff`, and it was the only UDP form that answered |
 | 3 | `uv run ec20-steer --raw recall N` on a saved preset | Unknown. Note whether the camera moves and what it replies | On UDP 1259 the camera moved: ACK, then completion | `--raw --port 1259`. Replies and times are in T1 steps 4 and 5 |
 | 4 | `uv run ec20-steer recall N`, twice in a row | Note whether the second command (a new connection, sequence number 1 again after a reset) is answered | The second `recall 1`, already on preset 1, was answered: `ACK 9042ff`, `COMPLETION 9052ff`. Position reading unchanged | Tells an array maker whether a sequence reset is needed. `--raw --port 1259`, ACK after 5 ms. No header means no sequence number went out, so the sequence reset question is still open |
 
