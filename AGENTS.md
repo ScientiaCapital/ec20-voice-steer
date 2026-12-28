@@ -6,9 +6,10 @@ Instructions for AI coding assistants (Claude Code, Codex, Cursor and others) wo
 ## What this is
 
 ec20-voice-steer tests whether a ceiling microphone array can steer an Epiphan EC20 on its own, by sending a VISCA
-over IP preset recall when a talker speaks in a zone. A laptop plays the array until a real one is on the bench.
+preset recall when a talker speaks in a zone. A laptop plays the array until a real one is on the bench.
 Python 3.12, uv, ruff, pytest. Package in `src/ec20_voice_steer/`, command `ec20-steer`. Epiphan-owned, Apache 2.0,
-not an officially supported Epiphan product. Status: proof of concept, not yet run against a real EC20.
+not an officially supported Epiphan product. Status: proof of concept. VISCA preset save and recall
+ran on one bench EC20 on December 27, 2026 (`docs/ec20-visca-findings.md`). No real array has been tested.
 
 ## Commands
 
@@ -69,12 +70,12 @@ uv run ec20-steer --help
 
 | Path | What it does |
 |---|---|
-| `src/ec20_voice_steer/visca.py` | VISCA over IP packets, reply parsing, and the async camera client |
+| `src/ec20_voice_steer/visca.py` | VISCA packets with and without the VISCA over IP header, reply parsing, and the async camera client |
 | `src/ec20_voice_steer/rest.py` | The EC20 HTTP REST API client: tracking, position and presets, signed in with Digest |
 | `src/ec20_voice_steer/router.py` | Zone to preset mapping and the debounce |
 | `src/ec20_voice_steer/listener.py` | The fake EC20 behind `ec20-steer listen`: decodes and answers what an array sends |
 | `src/ec20_voice_steer/cli.py` | The `ec20-steer` command, with the key and mic stand-ins for the array |
-| `src/ec20_voice_steer/settings.py` | The camera address and timeout from `.env` |
+| `src/ec20_voice_steer/settings.py` | The camera address, port and waits from `.env` |
 | `src/ec20_voice_steer/events.py` | The one event shape every position source produces |
 | `src/ec20_voice_steer/regions.py` | The regions that map to a preset: boxes, polygons, and angular sectors |
 | `src/ec20_voice_steer/engine.py` | The decision engine: dwell, hysteresis, silence, crosstalk, cooldown, and the recall rate limit |

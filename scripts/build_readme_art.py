@@ -45,8 +45,8 @@ GREEN = "#83ce41"
 
 BANNER_LABEL = "Epiphan ec20-voice-steer: the ceiling mic array points the EC20, with no tracking processor in between"
 DIAGRAM_LABEL = (
-    "A ceiling microphone array, or a laptop standing in for it, sends a VISCA over IP preset recall to the EC20 on "
-    "UDP 52381. Pearl Mini records the EC20 over NDI or RTSP and Epiphan Edge shares the clip. A bench test also "
+    "A ceiling microphone array, or a laptop standing in for it, sends a VISCA preset recall to the EC20 over "
+    "UDP. Pearl Mini records the EC20 over NDI or RTSP and Epiphan Edge shares the clip. A bench test also "
     "sends Dante audio from the array into the EC20 and on to Pearl Nano over RTSP or SRT."
 )
 
@@ -120,8 +120,8 @@ def diagram(t: dict[str, str]) -> str:
         ),
         f'<rect width="880" height="330" rx="16" fill="{t["bg"]}"/>',
         node(20, 60, 190, 60, "Ceiling mic array", "or the laptop stand-in", t),
-        arrow(210, 90, 328, 90, t, "VISCA over IP"),
-        f'<text x="269" y="110" text-anchor="middle" font-size="11" fill="{t["muted"]}">UDP 52381</text>',
+        arrow(210, 90, 328, 90, t, "VISCA over UDP"),
+        f'<text x="269" y="110" text-anchor="middle" font-size="11" fill="{t["muted"]}">preset recall</text>',
         node(330, 60, 160, 60, "EC20", "recalls the zone preset", t),
         arrow(490, 90, 568, 90, t, "NDI or RTSP"),
         node(570, 60, 130, 60, "Pearl Mini", "records the shots", t),
