@@ -36,15 +36,22 @@ drawing. This repo tests whether the EC20's existing VISCA preset path is enough
   (pearl-nano/pearl-nano-av-inputs, pearl-nano/pearl-nano-tech-specs).
 
 ## Open questions
-- Does the EC20 send a VISCA completion or only an ACK? (T1)
+- Why did UDP 52381 give no reply from the bench EC20? A question for Epiphan engineering. An array that can only
+  send VISCA over IP to that port depends on the answer. (T1 step 1, T6 steps 1 and 2)
+- Is headerless VISCA on UDP 1259 and TCP 5678 the intended third-party interface? (T6 steps 2, 3, and 19)
+- Is an ACK with no completion the designed reply for a preset that isn't saved? (T6 steps 6 and 10 to 12)
+- Why does a preset saved over VISCA have no preview in the web interface? (T1 steps 2 and 3)
 - When auto tracking is on, does a VISCA preset recall win or does tracking take over? (T1 step 6)
 - Is the debounce-drop behavior acceptable for two talkers trading short lines? (T2 back and forth rows)
 - Is Dante audio embedded in the EC20's HDMI and SDI outputs, or only in its network streams? (T5 step 4)
 - What does the array send exactly, and does its own hold or dwell setting replace the router's debounce? (T4)
 
-## Where to pick up (December 19, 2026)
+## Where to pick up (December 27, 2026)
 State: the position bridge and its follow-ups are all on main . Everything is tested without a
-network, against mock arrays. Nothing has run against a real EC20 or a real array. The bench needs a Pearl Mini and
+network, against mock arrays. On December 27, 2026, T1 steps 1 to 5 and T6 steps 1 to 12 and 19 ran on one bench
+EC20, firmware 3.6.44 as shown on its Device Info page. Not run yet: tracking, T2, T3, T7, T8, and any real array.
+Until the default is decided, `ec20-steer` needs `--raw --port 1259` for this camera, plus `--timeout 5` to see a
+recall's completion. Results are in `docs/test-plan.md` and `docs/ec20-visca-findings.md`. The bench needs a Pearl Mini and
 an EC20 on one network you control, and the bench team in `.claude/agents/` runs each test (see `CLAUDE.md`).
 
 What a lecture room asked for is a correction, not a replacement: when the camera's own tracking ends up on the
@@ -62,7 +69,7 @@ Start here, in order:
 1. Bench setup. Put the EC20, the Pearl Mini and a laptop on one network you control. Note the EC20 firmware
    version. Copy `.env.example` to `.env` and set `EC20_STEER_IP`. Never commit the address. Name the bench camera
    and the sandbox Edge team out loud in the session.
-2. T1 and T2, then T6 steps 1 to 13, in `docs/test-plan.md`. Results go there and in
+2. T1 step 6, T2, and T6 step 13, in `docs/test-plan.md`. Results go there and in
    `docs/ec20-visca-findings.md`, with no addresses or room names.
 3. T3 with the Pearl Mini as the source check.
 4. T7, all 13 steps. Steps 10 and 11 decide whether a recall is enough to correct tracking, and step 13 decides
