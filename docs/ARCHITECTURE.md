@@ -21,7 +21,7 @@ or, for an array that sends VISCA itself:
 |---|---|---|---|
 | Position bridge | Reads talker positions and decides which preset fits | `sources/`, `events.py`, `regions.py`, `engine.py`, `steer.py`, `config.py` | Tested against mock arrays. Not run on an array |
 | VISCA client | Sends the preset recall, and the bench commands | `visca.py` | Ran on one bench EC20. Recalls are refused while its Presenter tracking is on |
-| REST client | Switches tracking, reads the position, recalls and saves presets | `rest.py` | Tested against a fake camera. Not run on an EC20 |
+| REST client | Switches tracking, reads the position, recalls and saves presets | `rest.py` | Switched tracking, read the position and sent a recall on one bench EC20. Saving a preset not run |
 | `doctor` | A read-only preflight for the camera and the array | `cli.py` | The VISCA check passed on the bench EC20. The REST and array checks are tested against fakes |
 | Zone router | The laptop stand-in for an array that sends VISCA itself | `router.py`, `zones.default.json` | Tested against a fake camera |
 | Fake EC20 | Decodes what an array sends, before it reaches a camera | `listener.py` | Tested |
@@ -56,7 +56,7 @@ What each array's documentation says, and what is unverified, is in [protocol-no
 |---|---|---|---|
 | VISCA with no header, UDP 1259, or VISCA over IP on UDP 52381 with `--header` | `version`, `save`, `recall`, `home`, `position`, `moveto`, `route`, `run`, and the version inquiry in `doctor` | The ports: kb ec20/ec20-network-settings, which doesn't say what UDP 1259 is for. The messages: the Sony VISCA forms, which no Epiphan page lists | UDP 1259 answered on one bench EC20. UDP 52381 gave no reply. T1 and T6 |
 | TCP port 5678 | `probe-tcp` | The Port tab lists the port and doesn't say what it is for (kb: ec20/ec20-network-settings) | Answered the version inquiry on the bench EC20. Nothing else has been sent (T6 step 19) |
-| HTTP REST API | `tracking`, `rest-position`, `rest-recall`, `rest-save`, and one read in `doctor` | Epiphan's published [EC20 REST API spec](https://epiphan-video.github.io/pearl_api_swagger_ui/?product=EC20), v1 | Bench test T8 |
+| HTTP REST API | `tracking`, `rest-position`, `rest-recall`, `rest-save`, and one read in `doctor` | Epiphan's published [EC20 REST API spec](https://epiphan-video.github.io/pearl_api_swagger_ui/?product=EC20), v1 | Partly run on one bench EC20, over plain HTTP (T8) |
 
 ### VISCA packet format
 
@@ -71,11 +71,11 @@ The spec lists a base path of `/api/v1`, sign-in with HTTP Digest using the came
 | Call | Command | What the spec gives |
 |---|---|---|
 | `GET /ai/param` | `tracking status`, `doctor`, and the read-back after `tracking on` and `tracking off` | The tracking settings: `enable`, `mode` and the Presenter and Zone start settings |
-| `POST /ai/param` | `tracking on`, `tracking off`, `--mode` | `enable` is `on` or `off`. `mode` is `tracking` or `zone`. Which value the camera reports for Presenter is T8 step 1 |
+| `POST /ai/param` | `tracking on`, `tracking off`, `--mode` | `enable` is `on` or `off`. `mode` is `tracking` or `zone`. The bench EC20 reports `tracking` for Presenter |
 | `GET /movement/current-position` | `rest-position` | Pan, tilt and zoom as integers. No units |
 | `POST /presets/recall`, `POST /presets/save` | `rest-recall N`, `rest-save N` | `presetNumber`, 0 to 254 |
 
-The spec is published by Epiphan and is not a kb.epiphan.com page. Nothing in it has been run here, so every call is a T8 row until a run confirms it. Its examples disagree on a few values (the tracking start position is `current` in one and `currentLocation` in another, and the start area is `a` and `A`), so `tracking status` is read on the bench camera before anything is written. It doesn't say what a recall does while tracking is on. The login is in `.env` as `EC20_STEER_USER` and `EC20_STEER_PASSWORD`, and no error message prints it.
+The spec is published by Epiphan and is not a kb.epiphan.com page. The bench EC20 answered every call in the table except `POST /presets/save`, which hasn't been run ([findings](ec20-visca-findings.md)). Its examples disagree on a few values (the tracking start position is `current` in one and `currentLocation` in another, and the start area is `a` and `A`), so `tracking status` is read on the bench camera before anything is written. It doesn't say what a recall does while tracking is on. On the bench a REST recall answered HTTP 200 and tracking kept the camera, so HTTP 200 isn't proof that the camera moved. The login is in `.env` as `EC20_STEER_USER` and `EC20_STEER_PASSWORD`, and no error message prints it.
 
 ### The preflight
 
@@ -99,7 +99,7 @@ Pearl Mini takes SRT, RTSP and NDI|HX network video inputs (pearl-family/network
 
 ## Bench tests
 
-These are in [the test plan](test-plan.md). T1 and T6 steps 1 to 14, 16 and 19 ran on one bench EC20, and T7 steps 8 and 12 in part. The rest haven't run.
+These are in [the test plan](test-plan.md). T1 and T6 steps 1 to 14, 16 and 19 ran on one bench EC20, and T7 steps 8 and 12 in part. So did T8 steps 1, 3 and 12 to 14, and steps 2 and 11 in part. The rest haven't run.
 
 - T1: The EC20 replies to the version inquiry and moves on a preset recall from the laptop.
 - T2: Zone routing, including two talkers going back and forth faster and slower than the debounce.
@@ -115,9 +115,9 @@ Results go in the test plan, and what they show about the camera goes in [the VI
 ## Unknown
 
 - Why the bench EC20 gave no reply on UDP 52381, and whether headerless VISCA on UDP 1259 and TCP 5678 is the intended third-party interface.
-- Whether tracking can be switched off and on around a recall from software. Over VISCA, the bench EC20 refused every recall while Presenter tracking was on (T6 step 14). Turning tracking off, recalling, and turning it on again worked by hand with one person. Zone mode, a second person in the room, and REST recalls haven't been tried (T7, T8 steps 11 to 14).
+- Whether tracking comes back on the right person after it is switched off and on around a recall. With one person it did, from software (T8 step 14). Zone mode and a second person in the room haven't been tried (T7).
 - Which preset numbers VISCA can save and recall, and whether 0 is one of them. Presets 1 to 8 have the same numbers over VISCA and in the web interface. Nothing has been saved as 0. The specifications give a maximum of 255 (ec20/ec20-technical-specifications) and the web interface's example shows a total out of 50 (ec20/ec20-web-interface-overview).
-- Whether the camera's position reading is good enough to tell that it has drifted while tracking is on. Over VISCA it differed between four presets with tracking off, and it answered and kept changing while tracking moved the camera. It hasn't been read over REST, and the REST spec gives no units.
+- Whether the camera's position reading is good enough to tell that it has drifted while tracking is on. Over VISCA it differed between four presets with tracking off, and it answered and kept changing while tracking moved the camera. The REST reading differs between presets too and carries zoom, and the spec gives no units.
 - Whether dropping a zone change during the router's debounce, instead of deferring it, is good enough in a real room.
 - Whether Dante audio is embedded in the EC20's HDMI and SDI outputs, or only in its network streams.
 - What a real array sends, and how its own hold or dwell setting interacts with the engine's dwell and the router's debounce. The Nureva source can't sign in yet, and the Yamaha source has no parser yet.
