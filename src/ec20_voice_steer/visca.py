@@ -1,7 +1,14 @@
-"""A small async VISCA over IP client for the Epiphan EC20.
+"""A small async VISCA client for the Epiphan EC20, over UDP.
 
-The EC20 listens for Sony VISCA on UDP 52381, and the port can't be changed (kb: ec20/ec20-network-settings).
-Each datagram is an 8-byte header followed by a VISCA message:
+It has two framings:
+
+- Headerless (`Framing.RAW`, the default): the bare VISCA message, on UDP 1259. On December 27, 2026 one bench EC20
+  (firmware 3.6.44) answered this form.
+- VISCA over IP (`Framing.HEADER`): an 8-byte header and then the message, on UDP 52381. The Epiphan docs list Sony
+  VISCA on port 52381, which can't be changed (kb: ec20/ec20-network-settings). The same bench EC20 gave no reply
+  there, and why is an open question for Epiphan engineering.
+
+The header is:
 
     bytes 0-1  payload type: 0x0100 command, 0x0110 inquiry, 0x0200 control
     bytes 2-3  payload length, big-endian
@@ -9,9 +16,12 @@ Each datagram is an 8-byte header followed by a VISCA message:
 
 Preset messages for camera address 1: recall ``81 01 04 3F 02 pp FF``, save ``81 01 04 3F 01 pp FF``.
 
-The Epiphan pages confirm the port and that VISCA over IP is supported. They don't list the messages. Every
-message here is the standard Sony form, and whether the EC20 accepts each one is a bench question in
-``docs/test-plan.md``. So is `Framing.RAW`, which sends a message with no header at all.
+A headerless message has no sequence number, so a reply can't be matched to its command for certain. The client drops
+what it can recognize as late: anything that arrived before the send, and completions of an earlier command. An ACK
+or an error that arrives after its own command timed out can still be read as the reply to the next one.
+
+The Epiphan pages don't list the messages. Every message here is the standard Sony form. What the bench has seen the
+EC20 do with each one is in ``docs/ec20-visca-findings.md``, and what is still open is in ``docs/test-plan.md``.
 """
 
 import asyncio
@@ -22,6 +32,9 @@ from enum import StrEnum
 from typing import Protocol
 
 PORT = 52381
+"""VISCA over IP, with the header. `listen` uses it too, because it plays the camera for arrays that send there."""
+RAW_PORT = 1259
+"""Headerless VISCA, as the bench EC20 answered it."""
 CMD = 0x0100
 INQUIRY = 0x0110
 CONTROL = 0x0200
@@ -89,6 +102,10 @@ class Framing(StrEnum):
     RAW = "raw visca"
     """The VISCA message alone, with no header and no sequence number."""
 
+    @property
+    def default_port(self) -> int:
+        return PORT if self is Framing.HEADER else RAW_PORT
+
 
 class ReplyKind(StrEnum):
     ACK = "ACK"
@@ -155,7 +172,7 @@ class ViscaIP:
         transport: DatagramTransport,
         inbox: asyncio.Queue[bytes],
         timeout_s: float = 1.0,
-        framing: Framing = Framing.HEADER,
+        framing: Framing = Framing.RAW,
     ) -> None:
         self._transport = transport
         self._inbox = inbox
@@ -163,12 +180,14 @@ class ViscaIP:
         self.framing = framing
         self.seq = 0
         self.mismatched = 0
-        """Replies dropped because their sequence number wasn't the one being waited for."""
+        """Replies dropped because they belong to an earlier message."""
 
     @classmethod
     async def open(
-        cls, ip: str, port: int = PORT, timeout_s: float = 1.0, framing: Framing = Framing.HEADER
+        cls, ip: str, port: int | None = None, timeout_s: float = 1.0, framing: Framing = Framing.RAW
     ) -> "ViscaIP":
+        """With no `port`, the framing's own default port is used."""
+        port = framing.default_port if port is None else port
         loop = asyncio.get_running_loop()
         transport, inbox = await loop.create_datagram_endpoint(_Inbox, remote_addr=(ip, port))
         cam = cls(transport, inbox.queue, timeout_s, framing)
@@ -194,11 +213,28 @@ class ViscaIP:
 
     async def _send(self, payload_type: int, payload: bytes) -> Reply:
         if self.framing is Framing.RAW:
-            self._transport.sendto(payload)
-            return parse_reply(await self.receive(), framed=False)
+            return await self._send_raw(payload_type, payload)
         self.seq = (self.seq + 1) & 0xFFFFFFFF
         self._transport.sendto(build_packet(payload_type, payload, self.seq))
         return parse_reply(await self.receive(seq=self.seq))
+
+    async def _send_raw(self, payload_type: int, payload: bytes) -> Reply:
+        """Send with no header, and skip what an earlier message left behind: replies already waiting, and
+        completions that arrive before this message's own reply. A command is answered with an ACK first, as the bench
+        saw for save, recall and moveto, so a command that got only a completion is reported as a timeout. An inquiry
+        is answered with a completion on socket 0, and a completion on another socket belongs to a command."""
+        while not self._inbox.empty():
+            self._inbox.get_nowait()
+            self.mismatched += 1
+        self._transport.sendto(payload)
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + self.timeout_s
+        while True:
+            reply = parse_reply(await self.receive(max(deadline - loop.time(), 0)), framed=False)
+            late = reply.kind is ReplyKind.COMPLETION and (payload_type == CMD or reply.body[1] & 0x0F != 0)
+            if not late:
+                return reply
+            self.mismatched += 1
 
     async def completion(self, timeout_s: float | None = None) -> Reply:
         """Wait for one more reply to the last command. After an ACK, this is where a completion would arrive."""

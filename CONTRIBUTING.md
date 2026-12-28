@@ -49,8 +49,9 @@ For bench work, copy `.env.example` to `.env` and set the bench EC20's address t
 - One concern per PR, from a branch. Never push to main.
 - Fill in the Evidence section of the PR template with the commands you ran and what they printed. CI must be
   green: lint, tests on Linux and macOS, the hook tests, and the secrets scan.
-- Main needs a second reviewer who is a person. Don't merge your own PR without that review. Main has no branch
-  protection yet, so this rule is kept by the people who work here.
+- Main needs a second reviewer who is a person. Don't merge your own PR without that review. Main is
+  protected: it takes changes only through a pull request with the Linux checks green, and no force-push. GitHub doesn't
+  require the approval yet, so the people who work here keep that rule.
 
 ## How a change gets reviewed
 
