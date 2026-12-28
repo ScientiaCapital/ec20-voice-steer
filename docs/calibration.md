@@ -64,6 +64,6 @@ Nothing here has run against a real array yet. The steps below work against the 
 
 ## If it gives up
 
-"Fewer than 25 samples" means the array reported too few positions in time. Check that the array is reachable,
+`fewer than 25 samples in 30 s: nothing was written` means the array reported too few positions in time. Check that the array is reachable,
 that it is set up to report talker positions, and that the person is inside its coverage. A large spread means the
 person moved, or the array heard a second talker. Run it again.
