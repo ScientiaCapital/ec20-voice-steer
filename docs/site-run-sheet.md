@@ -1,7 +1,8 @@
 # Site run sheet
 
 The order of work for a first visit to a room with a Shure MXA925 and an EC20. It assumes the bench questions in
-T6 and T7 of [the test plan](test-plan.md) have answers. Nothing on this page has been done in a real room yet.
+T6 and T7 of [the test plan](test-plan.md) have answers. T9 in the test plan has the lecture scripts to act out once
+the bridge is running in the room, and what to record for each. Nothing on this page has been done in a real room yet.
 
 Keep the site's name, its room names, its addresses, and the names of its people out of this repository. Notes
 from the visit go in a file that isn't tracked.
